@@ -1,4 +1,4 @@
-// What SECURITY.md promises about the network.
+// Sheets work without the network.
 const { assert, command, launch, load, references, test } = require('./sandbox.cjs');
 const http = require('node:http');
 const { pathToFileURL } = require('node:url');

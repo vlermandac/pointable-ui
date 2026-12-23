@@ -22,9 +22,7 @@ Paste this in a thread in T3 Code, or in Claude Code or Codex:
 Set up Pointable UI for me from https://github.com/vlermandac/pointable-ui
 
 1. Clone it into a folder where it can stay.
-2. Before you run anything from it, read SECURITY.md and check what it says against the code in
-   skills/pointable-ui: which programs it runs, what it reads and writes, and when it uses the
-   network. If something is unsafe or does not match, stop and tell me.
+2. Look through the code to make sure it is safe to run.
 3. Check that I have what the README lists under "What it needs". Tell me what is missing and ask
    me before you install anything.
 4. Add its MCP server for my agents with the name "marks". The command is node, and the arguments
@@ -93,10 +91,6 @@ It is made and tested on Linux. It has not been tried on macOS or Windows.
 The sheet itself follows the MCP Apps standard, but T3 Code is the only app where it has been tested inside the chat, so for now the server only shows it there.
 
 T3 Code asks "Send this message from marks?" before it sends what you wrote in a sheet. That question is T3's own protection.
-
-## Is it safe?
-
-It uses no network, unless you ask it to show a web page. It opens no port and runs as you, on your files. [SECURITY.md](SECURITY.md) lists what it runs, reads and writes, and how to check it.
 
 ## Change it
 
