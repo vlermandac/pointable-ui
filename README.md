@@ -8,7 +8,7 @@
 
 Your agent shows a chart, a page, a photo or a song inside its reply. You tap the part you mean, write "make this one blue" and send it. The agent gets the exact bar, button, paragraph, area or second you tapped, so nobody has to describe where it is. It works on a computer and on a phone.
 
-**I have only tested it in T3 Code.** In theory it could work in other tools too, because it is built on an open standard.
+**I have only tested it in T3 Code.** In theory it could work in other tools too.
 
 It shows charts, tables, notebooks, documents, PDFs, web pages, diagrams, lists of findings, options to choose from, images, sound, video, step-by-step guides and small calculators.
 
