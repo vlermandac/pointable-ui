@@ -11,7 +11,7 @@ A sheet shows a result inside the reply. The user taps the part they mean, adds 
 
 Make a sheet when they will want to point at a part, choose or compare. If one sentence answers the question, write the sentence. When the options are words, ask with the question tool of your client.
 
-The `marks` tools explain how. Some clients load them on demand, so look for `marks` first. Without them, the same program lists what it does in a terminal. It is in the folder of this skill:
+The `pointable-ui` tools explain how. Some clients load them on demand, so look for `pointable-ui` first. Without them, the same program lists what it does in a terminal. It is in the folder of this skill:
 
 ```bash
 node <folder of this skill>/scripts/pointable.mjs

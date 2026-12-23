@@ -91,7 +91,7 @@ function connect(sheets) {
   });
   request('ui/initialize', {
     protocolVersion: '2026-01-26',
-    appInfo: { name: 'marks', version: '1' },
+    appInfo: { name: 'pointable-ui', version: '1' },
     appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
   }).then(({ hostContext = {} }) => {
     adopt(hostContext);

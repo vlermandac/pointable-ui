@@ -438,7 +438,7 @@ test('the server as an agent sees it', async (t) => {
   const server = agent();
   t.after(server.sleep);
   const { instructions, serverInfo } = await server.wake();
-  assert.equal(serverInfo.name, 'marks');
+  assert.equal(serverInfo.name, 'pointable-ui');
   // Some clients read no further.
   assert.ok(/show/.test(instructions) && instructions.length <= 512);
   const { tools } = await server.rpc('tools/list');

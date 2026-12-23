@@ -8,6 +8,8 @@
 
 Your agent shows a chart, a page, a photo or a song inside its reply. You tap the part you mean, write "make this one blue" and send it. The agent gets the exact bar, button, paragraph, area or second you tapped, so nobody has to describe where it is. It works on a computer and on a phone.
 
+**I have only tested it in T3 Code.** In theory it could work in other tools too, because it is built on an open standard.
+
 It shows charts, tables, notebooks, documents, PDFs, web pages, diagrams, lists of findings, options to choose from, images, sound, video, step-by-step guides and small calculators.
 
 Everything runs on your computer. There is no account, no server to host and no tracking.
@@ -16,7 +18,7 @@ Everything runs on your computer. There is no account, no server to host and no 
 
 ### Ask your agent
 
-Paste this in a thread in T3 Code, or in Claude Code or Codex:
+Paste this in a thread in T3 Code:
 
 ```text
 Set up Pointable UI for me from https://github.com/vlermandac/pointable-ui
@@ -25,7 +27,7 @@ Set up Pointable UI for me from https://github.com/vlermandac/pointable-ui
 2. Look through the code to make sure it is safe to run.
 3. Check that I have what the README lists under "What it needs". Tell me what is missing and ask
    me before you install anything.
-4. Add its MCP server for my agents with the name "marks". The command is node, and the arguments
+4. Add its MCP server for my agents with the name "pointable-ui". The command is node, and the arguments
    are the absolute path of skills/pointable-ui/scripts/pointable.mjs and the word mcp.
    In T3 Code, add it to T3 itself, so that every agent gets it.
 5. Link the folder skills/pointable-ui into the skills folder of my agents. Do not replace
@@ -43,15 +45,15 @@ node skills/pointable-ui/scripts/pointable.mjs demo   # prints a page to open in
 
 There is nothing to install or build: the program has no dependencies from npm.
 
-**1. Connect the MCP server.** Use the name `marks` and the absolute path of the program.
+**1. Connect the MCP server.** Use the name `pointable-ui` and the absolute path of the program.
 
-- **T3 Code:** in Settings → Tools, add a server named `marks` with the command `node` and the arguments `/path/to/pointable-ui/skills/pointable-ui/scripts/pointable.mjs` and `mcp`. Every agent in T3 gets it.
-- **Claude Code:** `claude mcp add --scope user marks -- node "$PWD/skills/pointable-ui/scripts/pointable.mjs" mcp`
-- **Codex:** `codex mcp add marks -- node "$PWD/skills/pointable-ui/scripts/pointable.mjs" mcp`
-- **Others:**
+- **T3 Code:** in Settings → Tools, add a server named `pointable-ui` with the command `node` and the arguments `/path/to/pointable-ui/skills/pointable-ui/scripts/pointable.mjs` and `mcp`. Every agent in T3 gets it.
+- **Claude Code** (not tested): `claude mcp add --scope user pointable-ui -- node "$PWD/skills/pointable-ui/scripts/pointable.mjs" mcp`
+- **Codex** (not tested): `codex mcp add pointable-ui -- node "$PWD/skills/pointable-ui/scripts/pointable.mjs" mcp`
+- **Others** (not tested):
 
   ```json
-  { "mcpServers": { "marks": { "command": "node", "args": ["/path/to/pointable-ui/skills/pointable-ui/scripts/pointable.mjs", "mcp"] } } }
+  { "mcpServers": { "pointable-ui": { "command": "node", "args": ["/path/to/pointable-ui/skills/pointable-ui/scripts/pointable.mjs", "mcp"] } } }
   ```
 
 **2. Add the skill.** The server tells the agent how to make a sheet. The skill tells it when one is worth making, and what to do with your marks.
@@ -86,11 +88,11 @@ It is made and tested on Linux. It has not been tried on macOS or Windows.
 | | How you see a sheet | How your marks reach the agent |
 |---|---|---|
 | T3 Code with Claude or Codex, on a computer or a phone | Inside the reply | With your message |
-| Any other client | A file you open in the browser | You copy the ID of a mark and paste it in the chat |
+| Other tools, not tested | A file you open in the browser | You copy the ID of a mark and paste it in the chat |
 
-The sheet itself follows the MCP Apps standard, but T3 Code is the only app where it has been tested inside the chat, so for now the server only shows it there.
+T3 Code is the only tool where I have tested it. The sheets follow the open MCP Apps standard, so in theory other tools that support it could show them inside the chat too. For now the server only does that in T3 Code, and gives you a file everywhere else.
 
-T3 Code asks "Send this message from marks?" before it sends what you wrote in a sheet. That question is T3's own protection.
+T3 Code asks you to confirm before it sends what you wrote in a sheet. That question is T3's own.
 
 ## Change it
 

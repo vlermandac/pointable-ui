@@ -202,7 +202,7 @@ export function serve() {
       return {
         protocolVersion: protocolVersion ?? '2025-11-25',
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'marks', title: 'Pointable UI', version: '1.0.0' },
+        serverInfo: { name: 'pointable-ui', title: 'Pointable UI', version: '1.0.0' },
         instructions,
       };
     },
