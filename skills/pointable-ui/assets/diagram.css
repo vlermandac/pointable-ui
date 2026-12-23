@@ -1,0 +1,125 @@
+#data.diagram {
+  overflow-x: auto;
+}
+.graph {
+  position: relative;
+  margin: 2px auto;
+  transform-origin: 0 0;
+}
+.graph svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+:is(.node, .arrowLabel, .cluster, .clusterName) {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+#data .node {
+  width: max-content;
+  max-width: var(--node);
+  min-width: min(96px, var(--node));
+  min-height: 0;
+  padding: 8px 11px;
+  background: var(--popover);
+  border-color: color-mix(in srgb, var(--foreground) 28%, transparent);
+}
+.node .line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 7px;
+}
+.node strong {
+  font-weight: 600;
+}
+.node .tag {
+  flex: initial;
+}
+#data .graph:not(.unframed) .within,
+.unframed .cluster,
+.unframed .clusterName {
+  display: none;
+}
+#data .tight .node {
+  padding-inline: 7px;
+}
+.tight .node strong {
+  font-size: 13px;
+}
+#data .node small {
+  display: block;
+  line-height: 1.4;
+}
+#data .node .more {
+  margin-top: 3px;
+  color: var(--primary);
+}
+.arrow {
+  color: color-mix(in srgb, var(--foreground) 55%, var(--background));
+}
+.arrow[data-tone] {
+  color: var(--tone);
+}
+.arrow .path,
+.arrow .head {
+  pointer-events: none;
+}
+.arrow .path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.arrow.dashed .path {
+  stroke-dasharray: 5 4;
+}
+.arrow .head {
+  fill: currentColor;
+}
+.arrow .hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  cursor: pointer;
+}
+.arrow.on {
+  color: var(--primary);
+}
+.arrow.on .path {
+  stroke-width: 2.4;
+}
+#data .arrowLabel {
+  width: max-content;
+  max-width: min(132px, var(--node));
+  min-height: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+}
+#data .arrowLabel.blank {
+  width: 22px;
+  height: 22px;
+  background: none;
+}
+.cluster {
+  border: 1px dashed color-mix(in srgb, var(--foreground) 25%, transparent);
+  border-radius: calc(var(--radius) + 4px);
+  background: color-mix(in srgb, var(--secondary) 45%, transparent);
+}
+.clusterName {
+  width: max-content;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}

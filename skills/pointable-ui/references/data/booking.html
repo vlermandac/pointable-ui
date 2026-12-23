@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booking</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1d2430; background: #f4f6f9; }
+  header { display: flex; justify-content: space-between; padding: 16px 24px; background: #fff; border-bottom: 1px solid #dde2ea; }
+  nav { display: flex; gap: 18px; }
+  a { color: #2457c5; }
+  main { max-width: 960px; margin: 28px auto; padding: 0 20px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+  @media (max-width: 640px) { main { grid-template-columns: 1fr; margin-top: 18px; } }
+  section, aside { background: #fff; border: 1px solid #dde2ea; border-radius: 12px; padding: 20px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+  button { font: inherit; padding: 10px; border: 1px solid #c9d1dd; border-radius: 8px; background: #fff; }
+  button.primary { width: 100%; background: #2457c5; border-color: #2457c5; color: #fff; font-weight: 600; }
+  button[aria-pressed=true] { border-color: #2457c5; background: #e8effd; }
+  input { font: inherit; width: 100%; box-sizing: border-box; padding: 9px; border: 1px solid #c9d1dd; border-radius: 8px; }
+  .price { font-size: 28px; font-weight: 700; }
+</style>
+<header><strong>Night Sky Tours</strong><nav><a href="#tours">Tours</a><a href="#help">Help</a></nav></header>
+<main>
+  <section>
+    <h1>Choose a time</h1>
+    <p>Friday, March 13. Tours last 90 minutes.</p>
+    <div class="slots" data-testid="time-slots">
+      <button>7:30 PM</button><button aria-pressed="true">9:00 PM</button><button>10:30 PM</button>
+    </div>
+    <label for="email">Email for the ticket</label>
+    <input id="email" placeholder="name@example.com">
+  </section>
+  <aside>
+    <div class="price">$48</div>
+    <p>Two adults. Free changes until noon that day.</p>
+    <button class="primary">Confirm booking</button>
+  </aside>
+</main>
+</html>

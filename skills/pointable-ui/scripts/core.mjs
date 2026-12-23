@@ -1,0 +1,311 @@
+import { randomUUID } from 'node:crypto';
+import {
+  constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, extname, join, resolve } from 'node:path';
+import { renderChart } from '../assets/chart.mjs';
+import { renderDiagram } from '../assets/diagram.mjs';
+import { renderExplorer } from '../assets/explorer.mjs';
+import { renderGuide } from '../assets/guide.mjs';
+import { videoFrames } from '../assets/video.mjs';
+import { waveform } from '../assets/waveform.mjs';
+import { chartSeries, parseJson } from './data.mjs';
+import { createEvaluator, simulate } from './explorer.mjs';
+import { guideFrame } from './guide.mjs';
+import { changed, guessKind, kinds, raster } from './kinds.mjs';
+import { linkedRows } from './linked.mjs';
+import { codec } from './marks.mjs';
+import { segment } from './notebook.mjs';
+import { readPdf } from './pdf.mjs';
+import { compareCells, prepareViews } from './revisions.mjs';
+import { all, check, hash, run, runNow, text } from './tools.mjs';
+import { captureWeb } from './web.mjs';
+
+// One archive per user, so an ID resolves from any project or thread on this machine.
+export const store = () =>
+  resolve(process.env.POINTABLE_UI_HOME || join(process.env.XDG_DATA_HOME || join(homedir(), '.local/share'), 'pointable-ui'));
+const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
+const notes = ['question', 'context', 'conclusion'];
+
+// A file or URL is a complete request. A spec is for choosing, combining or explaining.
+export function load(input, base = process.cwd()) {
+  if (typeof input !== 'string') return { spec: input, base };
+  if (/^https?:/.test(input)) return { spec: { pages: [{ url: input }] }, base };
+  const file = resolve(base, input);
+  check(existsSync(file), 'no such file: ' + file);
+  if (extname(file).toLowerCase() === '.json') {
+    const spec = parseJson(readFileSync(file, 'utf8'));
+    if (!Array.isArray(spec) && (spec.pages || spec.kind)) return { spec, base: dirname(file) };
+  }
+  return { spec: { pages: [{ file: basename(file) }] }, base: dirname(file) };
+}
+
+const nameOf = (p, i) => 'Page ' + (i + 1) + (text(p?.title) ? ' “' + p.title + '”' : '') + ': ';
+async function inPage(p, i, work) {
+  try {
+    return await work();
+  } catch (e) {
+    throw Error(nameOf(p, i) + e.message, { cause: e });
+  }
+}
+
+// ---- Archive ----
+export async function archive(spec, base) {
+  // A page can stand alone. In a PDF its own "pages" are page numbers.
+  const { layout = 'pages' } = spec;
+  const given = spec.kind || spec.file || spec.url ? [spec] : spec.pages;
+  check(Array.isArray(given) && given.length, 'pages must list at least one page');
+  check(['pages', 'linked', 'compare'].includes(layout), 'layout is pages, linked or compare');
+  const scratch = mkdtempSync(join(tmpdir(), 'pointable-ui-'));
+  try {
+    const files = new Map(); // Name in the archive → file to copy
+    const keep = (name) => (from, ext, stem = name) => {
+      files.set(stem + ext, from);
+      return stem + ext;
+    };
+    const each = (list, work) => all(list, (p, i) => inPage(p, i, () => work(p, i)));
+    // A web page and a PDF turn into several pages.
+    const parts = await each(given, (p, i) => {
+      const kind = p.kind ?? guessKind(p.file ?? p.url ?? '');
+      const page = { ...p, kind },
+        own = join(scratch, String(i));
+      if (kind !== 'web' && kind !== 'pdf') return page;
+      mkdirSync(own);
+      if (kind === 'web') return captureWeb(page, { base, scratch: own });
+      return readPdf(page, { base, scratch: own, keep: keep('source' + (i + 1)) });
+    });
+    const expanded = parts.flat();
+    const pages = await each(expanded, async (p, i) => {
+      const { kind, evidence } = p;
+      check(Object.hasOwn(kinds, kind), 'kind is one of ' + [...Object.keys(kinds), 'web', 'pdf'].join(', '));
+      const title = p.title ?? (p.file ? basename(p.file) : undefined);
+      check(text(title), 'title must say what this is');
+      for (const field of [...notes, 'origin'])
+        check(p[field] === undefined || text(p[field]), field + ' must be text');
+      check(evidence === undefined || ['observed', 'simulated'].includes(evidence), 'evidence is observed or simulated');
+      const { actions } = p;
+      check(
+        actions === undefined || (Array.isArray(actions) && actions.length && actions.length < 6 && actions.every((a) => text(a) && a.length < 41)),
+        'actions takes up to five short texts',
+      );
+      let n = 0;
+      const context = {
+        base,
+        keep: (from, ext) => keep(i + 1 + (kind === 'choices' ? '-' + ++n : ''))(from, ext),
+      };
+      const page = await kinds[kind].prepare({ ...p, title }, context);
+      // A capture lives in the archive. Its temporary path means nothing later.
+      if (p.capture || p.pdf) delete page.file;
+      const origin = p.origin ?? page.file ?? page.path ?? page.source?.file ?? 'this conversation';
+      return { kind, title, origin, ...Object.fromEntries([...notes, 'evidence', 'actions'].map((k) => [k, p[k]])), ...page };
+    });
+    await each(pages, checkAnchors(layout === 'pages' && spec.parameter === undefined, pages));
+    const comparisons = prepareViews({ ...spec, layout, pages: expanded }, pages);
+    if (layout === 'linked') linkedRows(pages);
+    const manifest = JSON.stringify({ version: 2, ...(layout === 'pages' ? {} : { layout }), pages });
+    const revision = claim(manifest, files);
+    return { revision, dir: join(store(), revision), comparisons };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+// A guide and an explorer can point at a notebook cell of the same sheet.
+function checkAnchors(plain, pages) {
+  const target = (a) => {
+    const source = pages[a.page - 1];
+    return source?.kind === 'notebook' && source.cells.find((c) => c.n === a.cell);
+  };
+  return (p) => {
+    if (p.kind !== 'guide' && p.kind !== 'explorer') return;
+    check(plain, p.kind + ' needs the pages layout without a parameter');
+    if (p.notebook) check(target(p.notebook), 'Missing notebook cell for explorer');
+    for (const { notebook: a } of p.steps ?? []) {
+      const cell = a && target(a);
+      check(!a || (cell && (!a.lines || a.lines[1] <= cell.lines.length)), 'Missing guide cell or lines');
+    }
+  };
+}
+
+// An archive is made apart and moved in whole, because two agents can ask for the same one at once.
+function adopt(revision, fill) {
+  const dir = join(store(), revision);
+  if (existsSync(join(dir, 'manifest.json'))) return;
+  mkdirSync(store(), { recursive: true, mode: 0o700 });
+  const made = mkdtempSync(join(store(), 'new-'));
+  try {
+    fill(made);
+    renameSync(made, dir);
+  } catch (e) {
+    rmSync(made, { recursive: true });
+    if (!existsSync(join(dir, 'manifest.json'))) throw e;
+  }
+}
+// The same content always gets the same name. A clash gets a longer one, never the old archive.
+function claim(manifest, files) {
+  const digest = hash(manifest).toUpperCase();
+  for (let size = 5; ; size++) {
+    const revision = 'M' + digest.slice(0, size);
+    adopt(revision, (dir) => {
+      writeFileSync(join(dir, 'manifest.json'), manifest);
+      for (const [name, from] of files) copyFileSync(from, join(dir, name), constants.COPYFILE_FICLONE);
+    });
+    if (readFileSync(join(store(), revision, 'manifest.json'), 'utf8') === manifest) return revision;
+  }
+}
+
+function find(revision) {
+  check(/^M[0-9A-F]{5,}$/.test(revision), 'Expected a revision such as M3B72E');
+  const dir = join(store(), revision),
+    manifest = join(dir, 'manifest.json');
+  check(existsSync(manifest), 'No sheet ' + revision + ' in ' + store() + '. If it was made on another machine, resolve it there.');
+  const raw = readFileSync(manifest, 'utf8');
+  check(hash(raw).toUpperCase().startsWith(revision.slice(1)), 'Snapshot changed: ' + dir);
+  return { dir, ...JSON.parse(raw) };
+}
+// Older archives name each copy after its page.
+const asset = (p, i) => p.asset ?? i + 1 + extname(p.file ?? '').toLowerCase();
+function verified(dir, name, sha256) {
+  const file = join(dir, name);
+  check(hash(readFileSync(file)) === sha256, 'Snapshot media changed: ' + file);
+  return file;
+}
+
+// ---- What the viewer receives ----
+const LIGHT = 400_000;
+// The archive keeps the original. The sheet can use a lighter copy, which phones open much faster.
+// `share` is how many pages divide what T3 can show. A long song gets a lower rate, down to where it is heard.
+async function displayCopy(file, { mime, duration }, share) {
+  const rate = Math.min(192, Math.floor(26e6 / duration / share));
+  const sound = mime === 'audio/wav' && rate >= 96;
+  if (statSync(file).size < LIGHT || !(sound || mime.startsWith('image/'))) return [file, mime];
+  const [light, type] = sound ? [file + '.view.m4a', 'audio/mp4'] : [file + '.view.webp', 'image/webp'];
+  if (!existsSync(light)) {
+    const made = light + randomUUID();
+    if (sound) await run('ffmpeg', ['-v', 'error', '-nostdin', '-i', file, '-vn', '-c:a', 'aac', '-b:a', rate + 'k', '-f', 'mp4', made]);
+    else await run('magick', [raster(file), '-resize', '2400x12000>', '-quality', 90, '-define', 'webp:method=2', 'webp:' + made]);
+    renameSync(made, light);
+  }
+  return statSync(light).size < statSync(file).size ? [light, type] : [file, mime];
+}
+// Optional display data only. The player and time fields work without it.
+async function audioEnvelope(path, duration) {
+  if (duration > 300000) return;
+  try {
+    const rate = 8000;
+    const pcm = await run('ffmpeg', [
+      '-v', 'error', '-nostdin', '-i', path, '-vn', '-ac', 1, '-ar', rate, '-f', 's16le', '-',
+    ], { encoding: 'buffer', timeout: 10000 });
+    const count = pcm.length / 2;
+    if (!count) return;
+    const peaks = Array(120).fill(0);
+    for (let i = 0; i < count; i++) {
+      const index = Math.floor((i * peaks.length) / count);
+      peaks[index] = Math.max(peaks[index], Math.abs(pcm.readInt16LE(i * 2)));
+    }
+    const max = Math.max(1, ...peaks);
+    return { peaks: peaks.map((n) => Math.round((n / max) * 94)), seconds: Math.min(count / rate, duration / 1000) };
+  } catch {
+    return undefined;
+  }
+}
+// Everything a sheet shows comes from its archive, so an old one can be shown again.
+export async function open(revision) {
+  const { dir, layout, pages } = find(revision);
+  const sheets = await all(pages, async (page, i) => {
+    const tools = {
+      async src(p) {
+        const [file, type] = await displayCopy(verified(dir, asset(p, i), p.sha256), p, pages.length);
+        return 'data:' + type + ';base64,' + readFileSync(file, 'base64');
+      },
+      wave: (p) => audioEnvelope(join(dir, asset(p, i)), p.duration),
+    };
+    const { origin, file, path, sha256, mime, asset: _, ...view } = await kinds[page.kind].view(page, tools);
+    return view;
+  });
+  const compared = pages[0].role === 'original';
+  return {
+    revision,
+    dir,
+    sheets,
+    links: layout === 'linked' ? linkedRows(pages) : null,
+    comparisons: compared ? pages.slice(1).map((p) => compareCells(pages[0], p)) : null,
+  };
+}
+
+// ---- The page itself ----
+const parts = [
+  { use: (p) => p.kind === 'notebook', css: ['notebook.css'] },
+  { use: (p) => p.kind === 'diagram', code: [renderDiagram], css: ['diagram.css'], files: ['vendor/dagre.min.js'] },
+  { use: (p) => p.kind === 'chart' && !p.items, code: [chartSeries, renderChart], css: ['chart.css'] },
+  { use: (p) => p.kind === 'audio', code: [waveform] },
+  { use: (p) => p.frameTimes, code: [videoFrames] },
+  { use: (p) => p.kind === 'explorer' || p.kind === 'guide', code: [createEvaluator] },
+  { use: (p) => p.kind === 'explorer', code: [simulate, renderExplorer], css: ['explorer.css'] },
+  { use: (p) => p.kind === 'guide', code: [guideFrame, renderGuide], css: ['guide.css'] },
+];
+export function bundle(sheets) {
+  const used = parts.filter(({ use }) => sheets.some(use));
+  const pick = (key) => used.flatMap((part) => part[key] ?? []);
+  return {
+    css: ['sheet.css', ...pick('css')].map((file) => read('../assets/' + file)).join('\n'),
+    code: [
+      ...pick('files').map((file) => read('../assets/' + file)),
+      ...[codec, segment, ...pick('code')].map(String),
+      read('../assets/sheet.js'),
+    ].join('\n'),
+  };
+}
+// Text that quotes HTML must not end the script, nor look to T3 like a style of the page.
+export const embed = (value) => JSON.stringify(value).replaceAll('<', '\\u003c').replaceAll('=', '\\u003d');
+export function page(css, code, shell = read('../assets/sheet.html')) {
+  // A closing tag inside a library string would end the script early.
+  const safe = code.replaceAll('</script', '<\\/script');
+  return shell.replace('/*css*/', () => css).replace('/*code*/', () => safe);
+}
+function standalone({ dir, ...sheet }) {
+  const { css, code } = bundle(sheet.sheets);
+  return page(css, code + '\nwindow.sheet = viewer(document.querySelector("main"), ' + embed(sheet) + ', null);');
+}
+export async function build(input, base) {
+  const loaded = load(input, base);
+  const { revision } = await archive(loaded.spec, loaded.base);
+  return publish(revision);
+}
+export async function publish(revision, opened = open(revision)) {
+  const sheet = await opened;
+  const file = join(sheet.dir, 'sheet.html');
+  writeFileSync(file, standalone(sheet));
+  return { ...sheet, file };
+}
+
+// ---- Marks ----
+// `check` only wants to know whether an ID resolves, so it passes a `run` that does nothing.
+export function inspect(id, run = runNow) {
+  const m = /^(M[A-F0-9]{5,})-([1-9]\d*)([.-])([A-Z0-9]+(?:-[A-Z0-9]+)?)$/.exec(id.trim().toUpperCase());
+  check(m, 'Expected a mark such as M3B72E-1.2');
+  const [mark, revision, n, sep, code] = m,
+    i = Number(n) - 1;
+  const { dir, pages } = find(revision);
+  const p = pages[i];
+  check(p, 'Page not found');
+  if (p.kind !== 'image') check(sep === '.', 'Expected a dot before the last part');
+  const path = ({ sha256, ...q }) => verified(dir, asset(q, i), sha256);
+  const media = ['image', 'audio', 'video'].includes(p.kind);
+  const snapshot = media ? path(p) : undefined;
+  return {
+    id: mark,
+    kind: p.kind,
+    title: p.title,
+    question: p.question,
+    origin: p.origin,
+    evidence: p.evidence,
+    role: p.role,
+    parameter: p.parameter,
+    source: p.file,
+    changed: changed(p),
+    snapshot,
+    ...kinds[p.kind].inspect(p, { sep, code, id: mark, dir, pages, path, snapshot, run }),
+  };
+}

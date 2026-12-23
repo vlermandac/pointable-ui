@@ -1,0 +1,55 @@
+
+/* The tour around an ordinary sheet */
+.tour {
+  max-width: 1100px;
+  margin: auto;
+}
+.tour > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.tour > header strong {
+  font-size: 17px;
+}
+.tour > header small,
+.tour .ask {
+  color: var(--muted-foreground);
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.examples button {
+  flex: none;
+  border-radius: 99px;
+  padding: 5px 13px;
+}
+.examples button[aria-pressed='true'] {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+.tour .tip {
+  margin-top: 18px;
+}
+.tour .ask {
+  margin: 2px 0 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+.tour .advance {
+  display: block;
+  margin: 28px 0 0 auto;
+}
+@media (max-width: 575px) {
+  .examples {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -3px;
+    padding-inline: 3px;
+  }
+}

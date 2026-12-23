@@ -1,0 +1,329 @@
+#nbTools,
+#nbBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+#nbTools {
+  justify-content: space-between;
+}
+#nbTools strong {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#nbRange {
+  flex: none;
+}
+:is(#nbRange, #nbBar button)[aria-pressed='true'],
+#data .nbCell .nbControl[aria-pressed='true'] {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+#nbBar select {
+  flex: 1 1 120px;
+  max-width: 100%;
+  background: var(--background);
+}
+#data.notebook {
+  max-height: 680px;
+  overflow: auto;
+}
+#data :is(.nbCell, .changeGroup) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+:is(.nbCell, .changeGroup) + :is(.nbCell, .changeGroup) {
+  margin-top: 10px;
+}
+#data .nbCell button {
+  display: block;
+  width: 100%;
+  border: 0;
+  margin: 0;
+  border-radius: 0;
+  min-height: 32px;
+  padding: 6px 10px;
+}
+#data .nbTop {
+  display: flex;
+  align-items: center;
+  background: var(--secondary);
+}
+#data .nbCell .nbHead {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+}
+.nbHead span {
+  font: 12px var(--font-mono);
+  color: var(--muted-foreground);
+}
+#data .nbCell .nbControl {
+  display: inline-block;
+  width: auto;
+  font: 550 12px var(--font-sans);
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+#data .nbScroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+#data .nbSource {
+  width: max-content;
+  min-width: 100%;
+}
+.nbCode,
+.nbOutput {
+  font: 13px/1.55 var(--font-mono);
+}
+#data .nbCell .nbLine {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  white-space: pre;
+  tab-size: 4;
+  min-height: 28px;
+  padding: 4px 9px;
+}
+#data .nbLine > span:first-child {
+  position: sticky;
+  left: 0;
+  padding-right: 6px;
+  background: var(--background);
+  font: 12px/1.6 var(--font-mono);
+  color: var(--muted-foreground);
+  user-select: none;
+}
+.nbCode code {
+  font: inherit;
+}
+.nbCode [class^='tok-k'],
+.nbCode .tok-ow {
+  color: light-dark(#8733af, #dd9eff);
+  font-weight: 600;
+}
+.nbCode [class^='tok-s'] {
+  color: light-dark(#166639, #8dddab);
+}
+.nbCode [class^='tok-m'] {
+  color: light-dark(#a64515, #ffc184);
+}
+.nbCode [class^='tok-c'] {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.nbCode .tok-nf,
+.nbCode .tok-nb,
+.nbCode .tok-nc {
+  color: light-dark(#075ba2, #86ccff);
+}
+#data .nbCell .nbRendered {
+  padding: 5px 12px;
+  overflow-x: auto;
+  line-height: 1.55;
+}
+.nbRendered :is(h1, h2, h3, h4, h5, h6, p, pre, ul, ol, blockquote) {
+  margin: 0;
+  color: inherit;
+}
+.nbRendered :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.nbRendered h1 {
+  font-size: 20px;
+}
+.nbRendered h2 {
+  font-size: 18px;
+}
+.nbRendered math {
+  font-size: 17px;
+  margin: 5px auto;
+}
+.nbRendered code {
+  background: var(--secondary);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.nbRendered pre code {
+  display: block;
+  padding: 8px;
+}
+.nbRendered :is(td, th) {
+  padding: 3px 10px 3px 0;
+  text-align: left;
+}
+#data .nbCell .nbOutput {
+  border-top: 1px dashed var(--border);
+  white-space: pre;
+  overflow: auto;
+  max-height: 230px;
+}
+#data .nbCell .nbOutput small {
+  display: block;
+  position: sticky;
+  left: 0;
+  margin-bottom: 5px;
+  font: 600 12px var(--font-sans);
+  color: var(--good);
+}
+#data .nbCell .nbError {
+  color: var(--destructive);
+}
+#data .nbTable {
+  width: max-content;
+  min-width: 100%;
+  font-size: 13px;
+  border-spacing: 0;
+}
+#data .nbTable th {
+  padding: 6px;
+  text-align: right;
+  color: var(--muted-foreground);
+}
+#data .nbTable td button {
+  font: 13px var(--font-mono);
+  text-align: right;
+}
+#data .nbTable tbody tr:nth-child(odd) {
+  background: var(--secondary);
+}
+#data .nbTable td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--background);
+}
+#data .nbTable td:first-child button {
+  color: var(--muted-foreground);
+  text-align: left;
+}
+#data .nbPlot {
+  position: relative;
+}
+#data .nbImage img {
+  display: block;
+  width: 100%;
+  cursor: pointer;
+}
+#data .nbImage.zoom img {
+  width: auto;
+  min-width: 150%;
+}
+#data .nbCell .nbPlot .nbImage {
+  max-height: none;
+  padding-top: 8px;
+}
+#data .nbPlot .nbImage small {
+  min-height: 24px;
+  padding-right: 142px;
+}
+#data .nbCell .nbPlot :is(.nbControl, .cutPlot) {
+  position: absolute;
+  top: 0;
+  right: 4px;
+}
+#data .nbCell .nbPlot .cutPlot {
+  right: 75px;
+  width: auto;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+#data .nbCell .nbPlot .cutPlot:disabled {
+  display: none;
+}
+#data .nbCell:has(.nbImage) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+#data .nbCell button[aria-pressed='true'] {
+  outline: 0;
+  background: color-mix(in srgb, var(--ring) 17%, transparent);
+}
+#data .nbLine[aria-pressed='true'] > span:first-child {
+  background: color-mix(in srgb, var(--ring) 17%, var(--background));
+}
+#data .nbCell button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+#data .nbCell .expBack {
+  text-align: center;
+  font-size: 13px;
+  color: var(--primary);
+}
+/* A file reads as one document. Only a notebook needs cell chrome. */
+#data.document {
+  max-height: 760px;
+}
+#data.document .nbCell {
+  border: 0;
+}
+#data.document .nbTop {
+  justify-content: flex-end;
+  background: none;
+}
+#data.document :is(.nbHead, .nbReveal) {
+  display: none;
+}
+
+/* Two saved versions */
+#changesNote {
+  font-size: 13px;
+  margin-bottom: 8px;
+  color: var(--muted-foreground);
+}
+.changeGroup h3 {
+  padding: 8px 10px;
+  font-weight: 600;
+  background: var(--secondary);
+}
+#data .changeGroup button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-left: 3px solid var(--side);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--side) 8%, transparent);
+  padding: 7px 9px;
+}
+.changeGroup [data-side='0'] {
+  --side: var(--destructive);
+}
+.changeGroup [data-side='1'] {
+  --side: var(--success);
+}
+.changeGroup button.sameResult {
+  --side: var(--muted-foreground);
+}
+.changeGroup code {
+  white-space: pre-wrap;
+  tab-size: 4;
+}
+.changeGroup small {
+  display: block;
+  margin-bottom: 3px;
+}
+.changeGroup img {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  margin-top: 5px;
+}
+#data .changeGroup .diffLine {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: baseline;
+}

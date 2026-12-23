@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <!-- A sheet carries everything it shows. The browser refuses any request to the network. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Review</title>
+  <style>
+    /*css*/
+  </style>
+  <main tabindex="-1">
+    <button id="expand" aria-label="Full screen" title="Full screen" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 3h5v5M17 3l-6 6M8 17H3v-5M3 17l6-6" /></svg>
+    </button>
+    <nav aria-label="Switch result" hidden>
+      <button id="prev" aria-label="Previous">
+        <svg viewBox="0 0 20 20"><path d="M13 3l-7 7 7 7" /></svg>
+      </button>
+      <button id="cards" aria-haspopup="dialog" aria-controls="pages">
+        <span id="pageName"></span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5" /></svg>
+      </button>
+      <button id="next" aria-label="Next">
+        <svg viewBox="0 0 20 20"><path d="M7 3l7 7-7 7" /></svg>
+      </button>
+    </nav>
+    <div id="tabs" class="tabs" role="group" aria-label="Switch result" hidden></div>
+    <dialog id="pages" aria-label="Select a page"></dialog>
+    <div id="revisionTabs" class="tabs" hidden role="group" aria-label="Notebook version">
+      <button id="changes">Changes</button><button id="original">Original</button
+      ><button id="revised">Revised</button>
+    </div>
+    <div id="parameter" hidden>
+      <label for="setting"
+        ><span id="paramName"></span><output id="paramValue" for="setting"></output
+      ></label>
+      <input id="setting" type="range" step="1" />
+      <div class="limits">
+        <span id="minValue"></span><span id="snapCount"></span><span id="maxValue"></span>
+      </div>
+    </div>
+    <header id="intro" hidden>
+      <h1 id="question"></h1>
+      <span id="evidence"></span>
+      <p id="context"></p>
+    </header>
+    <div id="nbTools" hidden><strong id="nbName"></strong><button id="nbRange">Mark range</button></div>
+    <div id="nbBar" hidden>
+      <select id="nbIndex" aria-label="Go to cell"></select>
+      <button id="practice"></button>
+      <button id="compare" hidden>Compare</button>
+    </div>
+    <div id="plotTools" hidden>
+      <strong id="plotName"></strong><button id="exitPlot">Back to cells</button>
+    </div>
+    <div id="frameMessage" role="status"></div>
+    <div id="frameTools" hidden>
+      <div>
+        <button id="prevFrame" aria-label="Previous frame">←</button>
+        <output id="frameNumber"></output>
+        <button id="nextFrame" aria-label="Next frame">→</button>
+      </div>
+      <div>
+        <button id="wholeFrame">Full frame</button><button id="exitFrame">Back to video</button>
+      </div>
+    </div>
+    <div
+      id="stage"
+      tabindex="0"
+      hidden
+      aria-label="Use the arrow keys to move the selection, Shift and arrows to resize it and Enter to mark it."
+    >
+      <img id="photo" hidden draggable="false" alt="" />
+      <div id="box" hidden></div>
+    </div>
+    <div id="data" hidden></div>
+    <section id="linked" aria-label="Linked views" hidden></section>
+    <div id="media" hidden>
+      <audio controls preload="metadata" hidden></audio>
+      <video controls playsinline preload="metadata" hidden></video>
+      <button id="captureFrame" hidden disabled>Mark frame</button>
+      <div class="times">
+        <div>
+          <label for="from">Start (s)</label><button id="in" aria-label="Start at the current time">Current time</button>
+          <input type="number" min="0" step="0.001" id="from" />
+        </div>
+        <div>
+          <label for="to">End (s)</label><button id="out" aria-label="End at the current time">Current time</button>
+          <input type="number" min="0" step="0.001" id="to" />
+        </div>
+      </div>
+      <div class="actions">
+        <button id="listen">Play range</button><button id="mark">Mark range</button>
+      </div>
+      <p id="error" role="alert"></p>
+    </div>
+    <p id="conclusion" hidden></p>
+    <div id="dock">
+      <section id="kept" aria-label="Your marks" hidden>
+        <button id="tally" aria-controls="list" aria-expanded="false"></button>
+        <ol id="list"></ol>
+        <button id="copyList">Copy all</button><button id="sendList" hidden>Send notes</button>
+      </section>
+      <p id="status" role="status"></p>
+    </div>
+    <div id="bubble" role="group" aria-label="Selection" hidden>
+      <div class="bubbleHead">
+        <div id="summary"></div>
+        <button id="clear" aria-label="Clear selection">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
+        </button>
+      </div>
+      <div id="detail" hidden></div>
+      <div id="quick" class="actions" hidden></div>
+      <div id="reply" class="actions">
+        <textarea id="note" rows="1" aria-label="Note" placeholder="Add a note"></textarea>
+        <button id="send" hidden>Send</button><button id="copy">Copy ID</button>
+        <button id="addNote" hidden>Add a note</button><button id="addMark">Mark another</button>
+        <button id="more" hidden></button><button id="id" aria-label="Copy ID"></button>
+      </div>
+    </div>
+    <button id="open" hidden><span></span></button>
+  </main>
+  <script>
+    /*code*/
+  </script>
+</html>

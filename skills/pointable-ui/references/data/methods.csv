@@ -1,0 +1,10 @@
+Dataset,Method,Accuracy,Seconds
+Reviews,Baseline,0.810,1.2
+Reviews,Fine-tuned,0.852,3.9
+Reviews,Ensemble,0.864,9.6
+News topics,Baseline,0.880,1.9
+News topics,Fine-tuned,0.922,6.2
+News topics,Ensemble,0.934,15.4
+Support tickets,Baseline,0.730,1.2
+Support tickets,Fine-tuned,0.810,3.9
+Support tickets,Ensemble,0.834,9.6

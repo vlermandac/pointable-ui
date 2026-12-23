@@ -1,0 +1,77 @@
+{
+  "parameter": { "label": "Free shipping threshold", "unit": "USD" },
+  "pages": [
+    {
+      "kind": "diagram",
+      "title": "Four sample orders",
+      "origin": "Synthetic amounts in USD · local printf and awk output",
+      "value": 50,
+      "question": "Which orders ship for free?",
+      "evidence": "observed",
+      "conclusion": "Three orders qualify, including the one exactly at $50.",
+      "nodes": [
+        {
+          "ref": "orders-input",
+          "label": "Cart totals",
+          "detail": "Four sample orders in USD, before shipping.",
+          "command": "printf '%s\\n' 32 50 68 90",
+          "output": "32\n50\n68\n90"
+        },
+        {
+          "ref": "free-orders",
+          "from": "orders-input",
+          "via": "at least $50",
+          "label": "Free shipping",
+          "detail": "$50, $68 and $90",
+          "command": "printf '%s\\n' 32 50 68 90 | awk '$1 >= 50'",
+          "output": "50\n68\n90"
+        },
+        {
+          "ref": "paid-orders",
+          "from": "orders-input",
+          "via": "below $50",
+          "label": "Shipping fee",
+          "detail": "$32 only",
+          "command": "printf '%s\\n' 32 50 68 90 | awk '$1 < 50'",
+          "output": "32"
+        }
+      ]
+    },
+    {
+      "kind": "diagram",
+      "title": "Four sample orders",
+      "origin": "Hypothetical $75 threshold on the same synthetic amounts",
+      "value": 75,
+      "question": "Which orders would ship for free?",
+      "evidence": "simulated",
+      "conclusion": "Only the $90 order would qualify. The $50 and $68 orders would now pay a fee.",
+      "nodes": [
+        {
+          "ref": "orders-input",
+          "label": "Cart totals",
+          "detail": "Four sample orders in USD, before shipping.",
+          "command": "printf '%s\\n' 32 50 68 90",
+          "output": "32\n50\n68\n90"
+        },
+        {
+          "ref": "free-orders",
+          "from": "orders-input",
+          "via": "at least $75",
+          "label": "Free shipping",
+          "detail": "$90 only",
+          "command": "printf '%s\\n' 32 50 68 90 | awk '$1 >= 75'",
+          "output": "90"
+        },
+        {
+          "ref": "paid-orders",
+          "from": "orders-input",
+          "via": "below $75",
+          "label": "Shipping fee",
+          "detail": "$32, $50 and $68",
+          "command": "printf '%s\\n' 32 50 68 90 | awk '$1 < 75'",
+          "output": "32\n50\n68"
+        }
+      ]
+    }
+  ]
+}

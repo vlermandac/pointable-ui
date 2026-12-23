@@ -1,0 +1,35 @@
+{
+  "pages": [
+    {
+      "kind": "explorer",
+      "title": "Threshold classification",
+      "origin": "Example · Five probabilities in two groups",
+      "notebook": { "page": 2, "cell": 2 },
+      "controls": [
+        {
+          "key": "threshold",
+          "label": "Threshold",
+          "values": [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+          "start": 0.5
+        }
+      ],
+      "metrics": [
+        { "label": "Positives", "expression": ["gte", "p", "threshold"], "aggregate": "sum", "expected": 4 },
+        { "label": "Margin", "expression": ["sub", "p", "threshold"] }
+      ],
+      "records": [
+        { "ref": "p0", "label": "A · 0.20", "group": "Group 1", "inputs": { "p": 0.2 } },
+        { "ref": "p1", "label": "B · 0.50", "group": "Group 1", "inputs": { "p": 0.5 } },
+        { "ref": "p2", "label": "C · 0.60", "group": "Group 1", "inputs": { "p": 0.6 } },
+        { "ref": "p3", "label": "D · 0.75", "group": "Group 2", "inputs": { "p": 0.75 } },
+        { "ref": "p4", "label": "E · 0.90", "group": "Group 2", "inputs": { "p": 0.9 } }
+      ]
+    },
+    {
+      "kind": "notebook",
+      "title": "Code and saved output",
+      "origin": "Example · Run with threshold 0.5",
+      "file": "threshold/threshold-5.ipynb"
+    }
+  ]
+}

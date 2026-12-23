@@ -1,0 +1,14 @@
+{
+  "name": "pointable-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Point at any part of your agent's answer and reply to it. Made for T3 Code, built on the open MCP Apps standard.",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --test-concurrency=3 test/*.test.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.63.0"
+  }
+}

@@ -1,0 +1,121 @@
+/* Only for a sheet shown as an app, where a host sets data-mode. T3 refuses files with heights that follow the
+   screen, such as these. */
+html[data-mode='fullscreen'] {
+  padding: calc(14px + var(--bar, 0px)) 14px 14px;
+}
+html[data-mode='fullscreen'] main {
+  padding-bottom: 60px;
+}
+[data-mode='fullscreen'] #expand {
+  display: none;
+}
+#expand[aria-busy='true'] {
+  animation: opening 0.5s infinite alternate;
+}
+@keyframes opening {
+  to {
+    opacity: 0.3;
+  }
+}
+
+/* Full screen reads as one page. On a phone the selection and the marks stay under the thumb. */
+[data-mode='fullscreen'] #data.notebook {
+  max-height: none;
+}
+[data-mode='fullscreen'] .tableWrap {
+  max-height: calc(100vh - 150px - var(--bar, 0px));
+}
+[data-mode='fullscreen'] main > :is(nav, .tabs) {
+  position: sticky;
+  top: var(--bar, 0px);
+  z-index: 14;
+}
+[data-mode='fullscreen'] nav {
+  margin: -14px -14px 4px;
+  padding: 10px 14px 8px;
+  background: var(--background);
+}
+[data-mode='fullscreen'] main > .tabs {
+  top: calc(8px + var(--bar, 0px));
+  box-shadow: 0 0 0 8px var(--background);
+}
+[data-mode='fullscreen'] video {
+  max-height: max(420px, 100vh - 290px - var(--bar, 0px));
+}
+[data-mode='fullscreen'] #dock {
+  position: sticky;
+  bottom: -60px;
+  z-index: 15;
+  padding: 8px 0;
+  background: var(--background);
+}
+@media (max-width: 575px) {
+  /* A reply shows the notebook itself. Its tools wait in full screen. */
+  html[data-mode='inline'] :is(#nbBar, #nbRange, .nbPin) {
+    display: none !important;
+  }
+  [data-mode='fullscreen'] :is(#dock, #bubble) {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    width: auto;
+    margin: 0;
+    padding: 10px 14px 12px;
+    border: solid var(--border);
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: var(--popover);
+    color: var(--popover-foreground);
+  }
+  /* The keyboard covers whatever is below the field being written. Its button stays on the same line,
+     and the rest goes above. */
+  [data-mode='fullscreen'] #bubble {
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -8px 30px #0004;
+  }
+  [data-mode='fullscreen'] #reply {
+    order: 1;
+    flex-wrap: wrap-reverse;
+  }
+  [data-mode='fullscreen'] #dock:has(~ #bubble:not([hidden])) {
+    visibility: hidden;
+  }
+  [data-mode='fullscreen'] #kept:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  [data-mode='fullscreen'] #tally {
+    display: block;
+    text-align: left;
+    border: 0;
+    padding-left: 0;
+    font-weight: 600;
+  }
+  [data-mode='fullscreen'] #tally::after {
+    content: ' ▴';
+    color: var(--muted-foreground);
+  }
+  [data-mode='fullscreen'] #list {
+    display: none;
+    grid-area: 1/1/2/3;
+    max-height: 45vh;
+    overflow: auto;
+  }
+  [data-mode='fullscreen'] #kept.open #list {
+    display: block;
+  }
+  [data-mode='fullscreen'] #kept.open #tally::after {
+    content: ' ▾';
+  }
+}
+@media (pointer: coarse) {
+  html[data-mode='inline'] #stage:not(.elements) {
+    touch-action: pan-y pinch-zoom;
+  }
+}

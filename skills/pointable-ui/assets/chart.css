@@ -1,0 +1,221 @@
+/* Eight steps in a fixed order. Neighbors stay apart for color-blind readers, in both themes. */
+:root {
+  --series-1: light-dark(#257de0, #338ced);
+  --series-2: light-dark(#f47230, #e76624);
+  --series-3: light-dark(#00b894, #00a888);
+  --series-4: light-dark(#f2a600, #d28e05);
+  --series-5: light-dark(#ee7fac, #e24d8b);
+  --series-6: light-dark(#008a17, #0aac23);
+  --series-7: light-dark(#6a4ce2, #9887ef);
+  --series-8: light-dark(#ec4647, #eb6263);
+}
+.chartTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-bottom: 6px;
+}
+.chartTop .tabs {
+  flex: 1 1 100%;
+  margin-bottom: 6px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+}
+#data .legend button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 3px 10px 3px 4px;
+  border: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.legend i {
+  flex: none;
+  width: 14px;
+  height: 2px;
+  background: var(--color);
+}
+.legend .box {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.legend .point {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+#data .plain {
+  margin-left: auto;
+  min-height: 30px;
+  padding: 3px 6px;
+  border: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chartBody {
+  position: relative;
+}
+.chartBody svg {
+  width: 100%;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-y pinch-zoom;
+}
+.chartBody text {
+  font-size: 12px;
+  fill: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.chartBody .grid {
+  stroke: color-mix(in srgb, var(--foreground) 11%, transparent);
+}
+.chartBody .base {
+  stroke: color-mix(in srgb, var(--foreground) 30%, transparent);
+}
+.chartBody .path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chartBody .dot {
+  stroke: var(--background);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+.chartBody .dim {
+  opacity: 0.22;
+}
+#data .chartBody svg [aria-pressed='true'] {
+  outline: 0;
+}
+.chartBody .column[aria-pressed='true'] {
+  stroke: var(--foreground);
+  stroke-width: 2;
+}
+.chartBody .ring {
+  fill: none;
+  stroke: var(--foreground);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.chartBody .cross {
+  stroke: color-mix(in srgb, var(--foreground) 40%, transparent);
+  pointer-events: none;
+}
+.chartBody .span {
+  fill: color-mix(in srgb, var(--hit) 16%, transparent);
+  stroke: var(--hit);
+  pointer-events: none;
+}
+.chartTip {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  transform: translate(-50%, calc(-100% + 18px));
+  width: max-content;
+  max-width: 260px;
+  padding: 6px 9px;
+  font-size: 13px;
+  border-radius: 6px;
+  color: var(--popover-foreground);
+  background: var(--popover);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px #0003;
+  pointer-events: none;
+}
+.chartTip > div:first-child {
+  color: var(--muted-foreground);
+}
+.chartTip > div + div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.chartTip i {
+  width: 10px;
+  height: 2px;
+  background: var(--color);
+}
+.chartTip span {
+  color: var(--muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* One line per bar when the names are long */
+.lying {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  margin-bottom: 12px;
+}
+.lying .category {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+}
+#data .lying > button {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 2px 4px 2px 0;
+  border: 0;
+}
+.lying button > span {
+  height: 14px;
+}
+.lying button i {
+  display: block;
+  height: 100%;
+  width: max(2px, var(--size));
+  margin-left: var(--from);
+  background: var(--color);
+  border-radius: 0 4px 4px 0;
+}
+.lying strong {
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.lying .track {
+  display: flex;
+  gap: 2px;
+  height: 20px;
+}
+#data .track button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  width: var(--size);
+  background: var(--color);
+}
+#data .track button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+@media (pointer: coarse) {
+  #data .lying > button {
+    min-height: 34px;
+  }
+  .lying .track {
+    height: 28px;
+  }
+  #data .legend button,
+  #data .plain {
+    min-height: 38px;
+  }
+}

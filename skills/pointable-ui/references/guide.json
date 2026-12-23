@@ -1,0 +1,56 @@
+{
+  "pages": [
+    {
+      "kind": "guide",
+      "title": "Vector projection",
+      "origin": "Linear algebra example · projection.ipynb",
+      "diagram": {
+        "bounds": [0, 0, 7, 5],
+        "controls": [
+          {"key":"x","label":"x coordinate","values":[1,2,3,4,5,6],"start":5},
+          {"key":"y","label":"y coordinate","values":[1,2,3,4],"start":1}
+        ],
+        "derived": [
+          {"key":"h","expression":["div",["add","x","y"],2]},
+          {"key":"rx","expression":["sub","x","h"]},
+          {"key":"ry","expression":["sub","y","h"]}
+        ],
+        "points": [
+          {"key":"o","label":"O","x":0,"y":0,"ref":"origin"},
+          {"key":"a","label":"A","x":"x","y":"y","drag":"xy","ref":"vector-A"},
+          {"key":"u","label":"U","x":5,"y":5,"ref":"axis-y-equals-x"},
+          {"key":"p","label":"P","x":"h","y":"h","since":2,"ref":"projected-point"}
+        ],
+        "edges": [
+          {"key":"line","label":"Line y = x","from":"o","to":"u","ref":"basis"},
+          {"key":"vector","label":"Vector OA","from":"o","to":"a","style":"arrow","ref":"vector-OA"},
+          {"key":"residual","label":"Residual PA","from":"p","to":"a","style":"dashed","since":2,"ref":"residual-PA"}
+        ]
+      },
+      "steps": [
+        {
+          "label":"Move the tip of the vector",
+          "detail":"O is the origin, A the vector tip and U a point on the diagonal. Drag A. Where is the closest point on OU?",
+          "ref":"define-vector",
+          "values":[{"label":"x","expression":"x"},{"label":"y","expression":"y"}],
+          "notebook":{"page":2,"cell":2,"lines":[1,2]}
+        },
+        {
+          "label":"Find the closest point",
+          "detail":"P is the closest point on the line through O and U. Its two coordinates equal the average of A’s coordinates.",
+          "ref":"project",
+          "values":[{"label":"Pₓ","expression":"h"},{"label":"Pᵧ","expression":"h"}],
+          "notebook":{"page":2,"cell":3}
+        },
+        {
+          "label":"Check for perpendicularity",
+          "detail":"The residual r = A − P is orthogonal to (1, 1). Their dot product is zero even when A coincides with P.",
+          "ref":"orthogonality",
+          "values":[{"label":"rₓ","expression":"rx"},{"label":"rᵧ","expression":"ry"},{"label":"r · (1, 1)","expression":["add","rx","ry"]}],
+          "notebook":{"page":2,"cell":4}
+        }
+      ]
+    },
+    {"kind":"notebook","title":"Projection code","origin":"Example with A = (5, 1) · Unexecuted","file":"projection.ipynb"}
+  ]
+}

@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- Stands in for T3 around one sheet. "phone" follows the rules of the iPhone app, "web" those of the web app. -->
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; }
+  #chat { padding: 14px 16px; }
+  #chat p { margin: 0 0 12px; }
+  iframe { display: block; width: 100%; border: 0; }
+  #screen { position: fixed; inset: 0; background: canvas; display: flex; flex-direction: column; }
+  #screen header { display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid #8884; }
+  #screen iframe { flex: 1; }
+  /* The iPhone app lays the page out behind its title bar and says nothing about it. */
+  #screen.native { padding-bottom: 34px; }
+  #screen.native header { position: absolute; inset: 0 0 auto; height: 116px; align-items: end; background: canvas; }
+  textarea { width: 100%; min-height: 64px; font: inherit; }
+</style>
+<div id="chat">
+  <p id="before">Here is the result.</p>
+  <div id="slot"></div>
+  <p id="after">Tap a part to ask about it.</p>
+  <textarea id="composer" placeholder="Ask anything"></textarea>
+</div>
+<script>
+  // hostStart({ platform: 'phone' | 'web', html, result }) → log of everything the sheet sent.
+  function hostStart({ platform, html, result, over = true, theme = 'light', variables = {} }) {
+    const log = (window.hostLog = { context: null, updates: 0, messages: [], beside: [], modes: [], errors: [] });
+    const native = platform === 'phone';
+    let mode = 'inline',
+      frame,
+      wrap,
+      height = native ? 420 : 280,
+      asked = 0;
+    const waiting = new Map();
+    // The web app does not open full screen for five seconds after a touch or key outside the sheet.
+    let touched = -Infinity;
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown'])
+      addEventListener(type, () => (touched = performance.now()), true);
+    const post = (m) => frame.contentWindow.postMessage({ jsonrpc: '2.0', ...m }, '*');
+    const context = () => ({
+      theme,
+      styles: { variables },
+      displayMode: mode,
+      availableDisplayModes: ['inline', 'fullscreen'],
+      platform: native ? 'mobile' : 'web',
+      containerDimensions:
+        mode === 'inline'
+          ? { width: frame.clientWidth, maxHeight: native ? 420 : 2000 }
+          : { width: frame.clientWidth, height: frame.clientHeight },
+      deviceCapabilities: { touch: native, hover: !native },
+      safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+    });
+    function mount() {
+      wrap?.remove();
+      wrap = document.createElement('div');
+      if (mode === 'fullscreen') {
+        wrap.id = 'screen';
+        wrap.classList.toggle('native', native && over);
+        const bar = document.createElement('header');
+        bar.append('marks');
+        const close = document.createElement('button');
+        close.id = 'close';
+        close.textContent = 'Close';
+        close.onclick = () => change('inline');
+        bar.append(close);
+        if (native && !over) bar.style.height = '116px';
+        wrap.append(bar);
+        document.body.append(wrap);
+      } else document.querySelector('#slot').append(wrap);
+      if (!frame || native) {
+        frame = document.createElement('iframe');
+        frame.setAttribute('sandbox', 'allow-scripts allow-forms');
+        frame.srcdoc = html;
+      }
+      wrap.append(frame);
+      frame.style.height = mode === 'inline' ? height + 'px' : '';
+    }
+    // The app asks the page to finish, waits up to two seconds and opens a new copy of it.
+    async function change(next) {
+      if (native) {
+        const id = 'host-' + ++asked;
+        const done = new Promise((ok) => waiting.set(id, ok));
+        post({ id, method: 'ui/resource-teardown', params: {} });
+        await Promise.race([done, new Promise((ok) => setTimeout(ok, 2000))]);
+      }
+      mode = next;
+      log.modes.push(next);
+      if (native) return mount();
+      frame.closest('div').id = mode === 'fullscreen' ? 'screen' : '';
+      frame.style.height = mode === 'inline' ? height + 'px' : '';
+      post({ method: 'ui/notifications/host-context-changed', params: context() });
+    }
+    const answers = {
+      'ui/initialize': () => ({ hostContext: context(), hostCapabilities: {}, protocolVersion: '2026-01-26' }),
+      'tools/call': async (params) => {
+        if (window.hostToolFails) return { isError: true, content: [] };
+        const reply = await window.hostTool(params);
+        await new Promise((ok) => setTimeout(ok, window.hostSlow ?? 0));
+        return reply;
+      },
+      'ui/update-model-context': ({ content }) => {
+        if (window.hostDeaf) throw Error('no-context');
+        log.context = content?.map((c) => c.text).join('\n') || null;
+        log.updates++;
+        return {};
+      },
+      'ui/message': async ({ content }) => {
+        if (!native && mode === 'fullscreen') await change('inline');
+        if (window.hostDeclines) return { isError: true };
+        log.messages.push(content.map((c) => c.text).join('\n'));
+        // T3 puts what the sheet shares in front of the next message.
+        log.beside.push(log.context);
+        return {};
+      },
+      'ui/request-display-mode': async ({ mode: next }) => {
+        const allowed =
+          document.activeElement === frame && navigator.userActivation?.isActive && !window.hostBusy && (native || performance.now() - touched > 5000);
+        if (next === mode || (next === 'fullscreen' && !allowed)) return { mode };
+        await change(next);
+        return { mode: next };
+      },
+    };
+    addEventListener('message', async ({ data: m, source }) => {
+      if (source !== frame.contentWindow || m?.jsonrpc !== '2.0') return;
+      if (!m.method) return waiting.get(m.id)?.();
+      if (m.method === 'ui/notifications/initialized') {
+        return post({ method: 'ui/notifications/tool-result', params: result });
+      }
+      if (m.method === 'ui/notifications/size-changed') {
+        if (mode !== 'inline') return;
+        height = Math.min(native ? 420 : 2000, Math.max(native ? 0 : 80, m.params.height));
+        frame.style.height = height + 'px';
+        return;
+      }
+      const from = frame;
+      try {
+        if (!answers[m.method]) throw Error('Unknown method ' + m.method);
+        const reply = await answers[m.method](m.params);
+        if (from === frame) post({ id: m.id, result: reply });
+      } catch (e) {
+        if (!window.hostTool.idle) log.errors.push(m.method + ': ' + e.message);
+        if (from === frame) post({ id: m.id, error: { code: -32000, message: e.message } });
+      }
+    });
+    mount();
+  }
+</script>

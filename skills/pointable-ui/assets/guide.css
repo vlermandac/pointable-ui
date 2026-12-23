@@ -1,0 +1,162 @@
+#data.guided {
+  padding: 2px;
+}
+#data.guided button {
+  font-size: 13px;
+  text-align: center;
+  margin: 0;
+}
+.guideNav,
+.guideLinks,
+.guideValues,
+.guideLegend {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.guideNav {
+  font-size: 13px;
+  font-weight: 600;
+  justify-content: space-between;
+}
+#data .guideNav button {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 9px;
+}
+#data .guideNav button:last-child {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: transparent;
+  font-weight: 600;
+}
+#data .guideNav button:nth-of-type(2) {
+  margin-left: auto;
+  border-color: transparent;
+  color: var(--muted-foreground);
+}
+#data.guided .guideStep {
+  padding: 8px 4px;
+  text-align: left;
+  border-color: transparent;
+}
+.guideStep strong {
+  display: block;
+  font-size: 16px;
+}
+.guideStep span {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted-foreground);
+}
+.guidePlot {
+  display: block;
+  width: 100%;
+  max-height: 256px;
+  background: color-mix(in srgb, var(--secondary) 50%, transparent);
+  border-radius: var(--radius, 8px);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.guidePlot text {
+  font-size: 11px;
+  fill: var(--muted-foreground);
+  pointer-events: none;
+}
+.guidePoint,
+.guideEdge {
+  cursor: pointer;
+  color: var(--chart-2, var(--primary));
+}
+.guidePoint.movable circle {
+  touch-action: none;
+}
+.guidePoint.movable {
+  cursor: grab;
+  color: var(--primary);
+  touch-action: none;
+}
+.guidePoint.movable:active {
+  cursor: grabbing;
+}
+.guidePoint .halo {
+  fill: currentColor;
+  opacity: 0;
+}
+.guidePoint.movable .halo {
+  opacity: 0.24;
+}
+.guidePoint .dot {
+  fill: currentColor;
+  stroke: var(--background);
+  stroke-width: 1.5;
+}
+.guidePoint text {
+  fill: currentColor;
+  font-size: 13px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 3px;
+}
+.guideEdge.arrow {
+  color: var(--primary);
+}
+.guideEdge.dashed line:last-of-type {
+  stroke-dasharray: 5 4;
+}
+.guideEdge.dashed {
+  color: var(--chart-4, var(--foreground));
+}
+.guidePoint:is([aria-pressed='true'], :focus-visible) .halo {
+  opacity: 0.55;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.guideEdge:is([aria-pressed='true'], :focus-visible) line:last-of-type {
+  stroke-width: 5;
+}
+.guideValues {
+  padding: 8px 0;
+  justify-content: space-around;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.guideValues strong {
+  font-size: 15px;
+}
+#data .guideLinks button {
+  color: var(--primary);
+  min-height: 35px;
+  padding: 6px;
+}
+#data.guided summary {
+  cursor: pointer;
+  padding: 8px 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+#data .guideLegend button {
+  width: auto;
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+.guideSnippet {
+  overflow: auto;
+  background: var(--secondary);
+  padding: 12px;
+  border-radius: var(--radius, 8px);
+  font-size: 13px;
+}
+@media (max-width: 575px) {
+  #data .guideNav button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .guideNav {
+    gap: 4px;
+    font-size: 12px;
+  }
+}

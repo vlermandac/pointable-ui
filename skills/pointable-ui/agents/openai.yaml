@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pointable UI"
+  short_description: "Tap any part of a result to comment on it"
+  default_prompt: "Use $pointable-ui to show me the result so I can mark what to change."

@@ -1,0 +1,42 @@
+{
+  "layout": "linked",
+  "pages": [
+    {
+      "kind": "chart",
+      "title": "Export time",
+      "origin": "Example · Export time by stage",
+      "unit": "s",
+      "items": [
+        { "label": "Reading", "value": 4, "ref": "read" },
+        { "label": "Compositing", "value": 12, "ref": "compose" },
+        { "label": "Rendering", "value": 28, "ref": "render" },
+        { "label": "Compression", "value": 8, "ref": "compress" }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "Measurements by run",
+      "origin": "Example · Timing sheet",
+      "start": "A2",
+      "columns": ["Stage", "1 (s)", "2 (s)", "3 (s)"],
+      "keys": ["read", "compose", "render", "compress"],
+      "rows": [
+        ["Reading", 3, 4, 5],
+        ["Compositing", 11, 13, 12],
+        ["Rendering", 26, 31, 27],
+        ["Compression", 8, 7, 9]
+      ]
+    },
+    {
+      "kind": "flow",
+      "title": "Export workflow",
+      "origin": "Example · Workflow",
+      "items": [
+        { "label": "Read files", "ref": "read", "detail": "Check that each file opens." },
+        { "label": "Compose the scene", "ref": "compose", "detail": "Arrange the layers." },
+        { "label": "Render", "ref": "render", "detail": "Generate the frames." },
+        { "label": "Compress", "ref": "compress", "detail": "Save the final video." }
+      ]
+    }
+  ]
+}

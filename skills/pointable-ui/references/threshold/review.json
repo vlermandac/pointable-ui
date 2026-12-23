@@ -1,0 +1,42 @@
+{
+  "layout": "compare",
+  "parameter": {
+    "label": "Revised threshold"
+  },
+  "pages": [
+    {
+      "kind": "notebook",
+      "title": "Original rule",
+      "origin": "Example · Classification · original.ipynb",
+      "file": "original.ipynb"
+    },
+    {
+      "kind": "notebook",
+      "title": "Inclusive rule",
+      "origin": "Example · Classification · threshold-5.ipynb",
+      "file": "threshold-5.ipynb",
+      "value": 0.5
+    },
+    {
+      "kind": "notebook",
+      "title": "Inclusive rule",
+      "origin": "Example · Classification · threshold-6.ipynb",
+      "file": "threshold-6.ipynb",
+      "value": 0.6
+    },
+    {
+      "kind": "notebook",
+      "title": "Inclusive rule",
+      "origin": "Example · Classification · threshold-7.ipynb",
+      "file": "threshold-7.ipynb",
+      "value": 0.7
+    },
+    {
+      "kind": "notebook",
+      "title": "Inclusive rule",
+      "origin": "Example · Classification · threshold-8.ipynb",
+      "file": "threshold-8.ipynb",
+      "value": 0.8
+    }
+  ]
+}

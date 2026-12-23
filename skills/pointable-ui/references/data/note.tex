@@ -1,0 +1,17 @@
+\documentclass[11pt]{article}
+\usepackage[a5paper,margin=18mm]{geometry}
+\pagestyle{empty}
+\begin{document}
+\section{Method}
+We measure the latency of every request over seven days.
+Each request is logged once, when its answer leaves the server.
+
+The median describes a typical request better than the mean,
+since a few slow requests dominate the average
+\begin{equation}
+  m = \frac{1}{n}\sum_{i=1}^{n} x_i .
+\end{equation}
+\section{Results}
+The median stays below twenty milliseconds on every day of the week.
+Only the nightly backup raises the slowest one percent.
+\end{document}
