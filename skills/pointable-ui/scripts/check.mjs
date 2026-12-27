@@ -15,9 +15,10 @@ const REPLY = 420; // What T3's phone app shows of a sheet before it is opened.
 const written = ({ kind, items }) => items || ['diagram', 'guide', 'explorer', 'choices'].includes(kind);
 
 // Runs in the sheet. Opens a page, marks a few of its targets as a reader would and measures the result.
-async function tryPage(n, diff) {
+async function tryPage(n, diff, reuse) {
   const { sheet } = window;
-  sheet.go(n, undefined, diff);
+  if (reuse) sheet.switchView(n, diff);
+  else sheet.go(n, undefined, diff);
   await document.fonts.ready;
   // The reader's browser leaves images far below for later. Here every one has to load.
   for (const img of document.images) img.loading = 'eager';
@@ -68,7 +69,9 @@ export const check = (input, base) =>
         await page.goto(pathToFileURL(file).href, 0);
         for (const [i, { title, n, diff }] of pages.entries()) {
           const where = name + (pages.length > 1 ? ', page ' + (n + 1) + ' “' + title + '”' : '') + ': ';
-          const found = await page.evaluate(tryPage, n, diff);
+          // A table or notebook can have thousands of targets. Keep the initial render if it matches.
+          const reuse = i === 0 && !diff && ['table', 'notebook'].includes(sheets[n].kind);
+          const found = await page.evaluate(tryPage, n, diff, reuse);
           for (const p of found.problems) problems.add(where + p);
           if (name === 'phone' && written(sheets[n]) && found.height > REPLY) tall.push('“' + title + '”');
           for (const id of found.ids) {
