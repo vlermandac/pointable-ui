@@ -47,7 +47,9 @@ export async function withBrowser(work, { webgl = false, network = false } = {})
   gone.then((e) => waiting.forEach(({ fail }) => fail(e)));
   child.stdio[3].on('error', () => {});
   child.stdio[4].setEncoding('utf8').on('data', (chunk) => {
-    const parts = (buffer + chunk).split('\0');
+    // A screenshot can span hundreds of chunks. Only search the new text for message boundaries.
+    const parts = chunk.split('\0');
+    parts[0] = buffer + parts[0];
     buffer = parts.pop();
     for (const part of parts) {
       const m = JSON.parse(part);
@@ -94,7 +96,8 @@ export async function withBrowser(work, { webgl = false, network = false } = {})
       quiet = Date.now();
     };
     listeners.add(listen);
-    await Promise.all(['Page.enable', 'Runtime.enable', 'Network.enable'].map((m) => call(m)));
+    // Only web captures wait for network activity. On a sheet, request events repeat entire data URLs.
+    await Promise.all([call('Page.enable'), call('Runtime.enable'), network && call('Network.enable')]);
     await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: touch });
     if (touch) await call('Emulation.setTouchEmulationEnabled', { enabled: true });
     await call('Emulation.setEmulatedMedia', {
