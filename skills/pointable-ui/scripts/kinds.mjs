@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { codec } from './marks.mjs';
-import { checkTable, inspectChart, prepareChart, readTableSource, shorten } from './data.mjs';
+import { checkTable, inspectChart, prepareChart, readTableSource } from './data.mjs';
 import { graph, inspectDiagram, prepareDiagram } from './diagram.mjs';
 import { inspectSimulation, prepareExplorer } from './explorer.mjs';
 import { inspectGuide, prepareGuide } from './guide.mjs';
@@ -181,8 +181,7 @@ export const kinds = {
         return { columns, rows, start, keys, grid: p.start !== undefined || undefined };
       }
       const file = resolve(base, p.file);
-      const { table: data, source } = readTableSource(file, p.range);
-      const { total, ...table } = shorten(data);
+      const { table: { total, ...table }, source } = readTableSource(file, p.range, { preview: true });
       const j = p.key === undefined ? -1 : table.columns.indexOf(p.key);
       check(p.key === undefined || j >= 0, 'key names “' + p.key + '”. Columns: ' + table.columns.join(', '));
       const keys = j < 0 ? p.keys : table.rows.map((r) => String(r[j]));

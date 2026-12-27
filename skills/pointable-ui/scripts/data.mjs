@@ -49,25 +49,41 @@ export function readTable(file, range) {
   return parseTable(file, range, readFileSync(file, 'utf8'));
 }
 
-export function readTableSource(file, range) {
+export function readTableSource(file, range, { preview } = {}) {
   const bytes = readFileSync(file);
-  const table = parseTable(file, range, bytes.toString('utf8'));
+  const table = parseTable(file, range, bytes.toString('utf8'), preview);
   return { table, source: { file, sha256: hash(bytes) } };
 }
 
+const jsonValue = (v) => (v === undefined || v === null ? null : typeof v === 'object' ? JSON.stringify(v) : v);
+const expand = (records, keys) => records.map((r) => keys.map((k) => jsonValue(r[k])));
+
 // Coordinates are those of the file, so B7 is the cell a spreadsheet would show as B7.
-function parseTable(file, range, raw) {
+function parseTable(file, range, raw, preview = false) {
   const text = raw.replace(/^\uFEFF/, '');
   const type = extname(file).toLowerCase();
   let header, body, first;
+  let deferExpansion = false;
   if (type === '.json') {
     const data = parseJson(text);
     const list = Array.isArray(data?.[0]);
     if (!Array.isArray(data) || !data.length || !data.every((r) => r && typeof r === 'object' && Array.isArray(r) === list))
       throw Error('expected a JSON array of objects or rows');
-    header = list ? data[0].map(String) : [...new Set(data.flatMap((row) => Object.keys(row)))];
-    const value = (v) => (v === undefined || v === null ? null : typeof v === 'object' ? JSON.stringify(v) : v);
-    body = list ? data.slice(1).map((r) => r.map(value)) : data.map((r) => header.map((k) => value(r[k])));
+    if (list) {
+      header = data[0].map(String);
+      body = data.slice(1).map((r) => r.map(jsonValue));
+    } else {
+      const keys = new Set();
+      deferExpansion = preview;
+      for (const row of data)
+        for (const key of Object.keys(row)) {
+          keys.add(key);
+          // Even a hidden nested value can fail to stringify before the range is checked.
+          if (deferExpansion && typeof row[key] === 'object' && row[key] !== null) deferExpansion = false;
+        }
+      header = [...keys];
+      body = deferExpansion ? data : expand(data, header);
+    }
     first = list ? 2 : 1;
   } else {
     const line = text.slice(0, text.indexOf('\n') >>> 0).replace(/"[^"]*"/g, '');
@@ -79,7 +95,7 @@ function parseTable(file, range, raw) {
     first = 2;
   }
   if (!body.length) throw Error('the file has no data rows');
-  const uneven = body.findIndex((r) => r.length !== header.length);
+  const uneven = deferExpansion ? -1 : body.findIndex((r) => r.length !== header.length);
   if (uneven >= 0)
     throw Error('row ' + (uneven + first) + ' has ' + body[uneven].length + ' fields, the header has ' + header.length);
   let [top, left, bottom, right] = [first, 1, first + body.length - 1, header.length];
@@ -93,12 +109,17 @@ function parseTable(file, range, raw) {
       throw Error('range ' + range + ' is outside A' + first + ':' + col(right) + bottom);
     [left, bottom, right] = [b, c, d];
   }
-  return {
-    columns: header.slice(left - 1, right).map((name, i) => name || col(left + i)),
-    rows: body.slice(top - first, bottom - first + 1).map((r) => r.slice(left - 1, right)),
+  const keys = header.slice(left - 1, right);
+  const rows = body.slice(top - first, bottom - first + 1);
+  const table = {
+    columns: keys.map((name, i) => name || col(left + i)),
+    rows: deferExpansion ? rows : rows.map((r) => r.slice(left - 1, right)),
     start: col(left) + top,
     total: body.length,
   };
+  const result = preview ? shorten(table) : table;
+  if (deferExpansion) result.rows = expand(result.rows, keys);
+  return result;
 }
 
 export function shorten(table) {

@@ -66,6 +66,39 @@ test('a table and a chart track an edit between their reads', async (t) => {
   assert.deepEqual([chart.values, chart.changed], [[[2]], undefined]);
 });
 
+test('a sparse table uses the full header and keeps the selected cell addresses', async () => {
+  const { readTable, readTableSource, shorten } = await load('data.mjs');
+  const { build, inspect } = await ready;
+  const records = Array.from({ length: 26 }, (_, i) => {
+    const row = { x: i, id: i + 1, n: -i };
+    for (let j = 0; j < 12; j++) row['sensor' + (12 * i + j)] = j;
+    return row;
+  });
+  records[24].id = 3; // A duplicate outside the shown rows.
+  records[25].late = 42;
+  const file = write('sparse.json', '\uFEFF' + JSON.stringify(records));
+  const range = 'B3:LD25';
+  const { table } = readTableSource(file, range, { preview: true });
+  assert.deepEqual(table, shorten(readTable(file, range)));
+  assert.deepEqual([table.total, table.start, table.cut], [26, 'B3', 'Rows 3–22 of 25.']);
+  assert.equal(readTableSource(file, range).table.rows.length, 23);
+  assert.equal(readTableSource(file, 'B3:C25', { preview: true }).table.rows.length, 23);
+  const page = { kind: 'table', file, range, key: 'id' };
+  const { revision } = await build({ pages: [page, { kind: 'chart', file, type: 'line', y: 'late' }] });
+  const part = inspect(revision + '-1.B21-C22');
+  assert.deepEqual([part.keys, part.values], [['21', '22'], [[21, -20], [22, -21]]]);
+  assert.throws(() => inspect(revision + '-1.B23'), /Invalid cell range/);
+  assert.deepEqual(inspect(revision + '-2.LD26').values, [[42]]);
+  await assert.rejects(build({ ...page, key: 'late' }), /distinct key/);
+  const original = await build(page);
+  records[25].late++;
+  write(file, '\uFEFF' + JSON.stringify(records));
+  assert.equal(inspect(original.revision + '-1.B3').changed, true);
+  assert.notEqual((await build(page)).revision, original.revision);
+  write(file, JSON.stringify([...records, null]));
+  await assert.rejects(build({ ...page, range: 'A1:A99' }), /expected a JSON array/);
+});
+
 // A number that would change on its way to the reader stays text.
 test('values stay what the file says', async () => {
   const { readTable } = await load('data.mjs');
