@@ -8,7 +8,7 @@ const PAGES = 40;
 const draw = 'pdftoppm -r 150 -f "$1" -l "$1" -singlefile "$2" | magick ppm:- -resize "16383x16383>" -define webp:lossless=true -define webp:method=1 "$3"';
 
 // The words come from the PDF itself, so a mark carries the exact text of the paragraph.
-function blocks(xml) {
+export function blocks(xml) {
   const escaped = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }; // Poppler escapes only these.
   const decode = (s) => s.replace(/&(\w+);/g, (_, name) => escaped[name]);
   const box = (attrs) => ['xMin', 'yMin', 'xMax', 'yMax'].map((k) => Number(new RegExp(k + '="([^"]+)"').exec(attrs)[1]));
@@ -34,8 +34,8 @@ function blocks(xml) {
     const [b] = found.splice(next, 1);
     a.text += ' ' + b.text;
     a.box = [a.box[0], Math.min(a.box[1], b.box[1]), b.box[2], Math.max(a.box[3], b.box[3])];
-    // Look again from the start: the wider piece can have a neighbor now.
-    i = -1;
+    // Earlier pieces found no neighbor. Only the merged piece can now be one.
+    i = found.findIndex((p) => p === a || beside(p, a)) - 1;
   }
   return { width, height, blocks: found.filter((b) => b.text.trim()) };
 }
