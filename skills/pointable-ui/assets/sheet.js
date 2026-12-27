@@ -83,12 +83,22 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     const { value, unit } = sheets[i].parameter;
     return String(value) + (unit ? ' ' + unit : '');
   };
-  function viewLabel(i) {
+  const previewLimit = 120;
+  let graphemes;
+  function preview(text, limit) {
+    if (text.length <= limit) return text;
+    if (!limit) return '';
+    graphemes ??= new Intl.Segmenter();
+    const end = graphemes.segment(text).containing(limit).index;
+    return text.slice(0, end) + '…';
+  }
+  function viewLabel(i, limit) {
     const p = sheets[i];
     const role = p.role === 'original' ? 'Original' : p.role === 'revised' ? 'Revised' : '';
     const evidence = p.evidence === 'simulated' ? 'Simulated' : '';
     const title = sheets.length > 1 && !p.role && !p.parameter ? p.title : '';
-    return [role, title, evidence, p.parameter && parameterText(i)].filter(Boolean).join(' · ');
+    const setting = p.parameter && preview(parameterText(i), Math.max(limit, previewLimit));
+    return [role, preview(title, limit), evidence, setting].filter(Boolean).join(' · ');
   }
   // A few choices are all visible as tabs. A slider pays off once there is a range to sweep.
   const settings = sheets.length - firstVariant;
@@ -170,8 +180,13 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
 
   // ---- Selecting ----
   const idOf = (index, mark) => revision + '-' + ((mark.source ?? index) + 1) + mark.code;
-  const describe = (index, mark) =>
-    [viewLabel(mark.source ?? index), ...mark.summary.split('\n')].filter(Boolean).join(' · ');
+  function describe(index, mark, limit = Infinity) {
+    const label = viewLabel(mark.source ?? index, limit);
+    if (!limit) return label;
+    // Keep room for later lines, such as the settings below an explorer result.
+    const summary = mark.summary.split('\n').filter(Boolean).map((line) => preview(line, limit)).join(' · ');
+    return [label, preview(summary, 3 * limit)].filter(Boolean).join(' · ');
+  }
   function select(mark) {
     selection = mark;
     const id = mark ? idOf(current, mark) : '';
@@ -484,12 +499,35 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     return all;
   };
   let leaving = []; // IDs on their way in a message
+  const contextLimit = 12000;
+  const overflow = 'These marks exceed the chat context limit. Remove some marks or use Send to share your notes in full.';
   function context() {
-    const lines = [...everything()].flatMap(([id, { index, mark, note: text }]) =>
-      leaving.includes(id) ? [] : ['- ' + id + ' · ' + describe(index, mark) + (text ? '\n  Note: ' + text : '')],
-    );
-    if (!lines.length) return '';
-    return ['The user marked this in the sheet “' + names.slice(0, 3).join(', ') + '”:', ...lines, 'inspect (marks) returns the source, values or image crop behind an ID.'].join('\n').slice(0, 12000);
+    if (status.textContent === overflow) say('');
+    const entries = [...everything()].filter(([id]) => !leaving.includes(id));
+    if (!entries.length) return '';
+    const titles = names.slice(0, 3).map((name) => preview(name, previewLimit)).join(', ');
+    const intro = 'The user marked this in the sheet “' + titles + '”:';
+    const help = 'inspect (marks) returns the source, values or image crop behind an ID.';
+    // Shrink generated text first. Even without a preview, keep the version and setting if they fit.
+    for (const limit of [previewLimit, 32, 0]) {
+      const lines = entries.map(([id, { index, mark, note: text }]) => {
+        const label = describe(index, mark, limit);
+        return '- ' + id + (label ? ' · ' + label : '') + (text ? '\n  Note: ' + text : '');
+      }).join('\n');
+      if (lines.length > contextLimit) continue;
+      const message = [intro, lines, help].join('\n');
+      return message.length <= contextLimit ? message : lines;
+    }
+    const notes = entries.map(([id, { note }]) => id + (note ? '\n' + note : '')).join('\n');
+    if (notes.length <= contextLimit) return notes;
+    say(overflow);
+    let warning = 'Sheet context limit exceeded. Total marks: ' + entries.length + '.';
+    if (entries.some(([, entry]) => entry.note)) warning += ' Notes omitted. Ask the user to send them.';
+    for (const [id] of entries) {
+      if (warning.length + 1 + id.length > contextLimit) break;
+      warning += ' ' + id;
+    }
+    return warning;
   }
   function share() {
     if (!host) return;
@@ -551,7 +589,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
   }
   async function send(entries) {
     const text = entries
-      .map(([id, { index, mark, note: text }]) => '> ' + describe(index, mark) + ' (' + id + ')\n\n' + text.trim())
+      .map(([id, { index, mark, note: text }]) => '> ' + describe(index, mark, previewLimit) + ' (' + id + ')\n\n' + text)
       .join('\n\n');
     // The message carries these notes. Shared as well, the agent would read each one twice.
     leaving = entries.map(([id]) => id);
@@ -1715,7 +1753,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       seen = above = undefined;
       refit?.();
       fold();
-      if (selection && status.textContent) say(nextStep());
+      if (selection && status.textContent && status.textContent !== overflow) say(nextStep());
       if (selection) openBubble();
       place();
     },
