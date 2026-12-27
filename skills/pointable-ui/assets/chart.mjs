@@ -96,12 +96,28 @@ export function renderChart({ page, data, add, set, svg, select, getMark, amount
   }
 
   function ticks(lo, hi, count) {
-    const raw = (hi - lo) / count || 1;
+    if (lo === hi) return [lo];
+    const raw = (hi - lo) / count;
+    if (!raw || !Number.isFinite(raw)) return [lo, hi];
     const unitStep = 10 ** Math.floor(Math.log10(raw));
     const step = unitStep * [1, 2, 2.5, 5, 10].find((m) => unitStep * m >= raw * 0.999);
+    if (!step || !Number.isFinite(step)) return [lo, hi];
+    // The absolute grid index can be too large for ++ to advance it. Count locally,
+    // allowing one extra tick at each end, and keep the data bounds if rounding fails.
+    const first = Math.floor(lo / step + 1e-9);
     const out = [];
-    for (let i = Math.floor(lo / step + 1e-9); i * step < hi + step * 0.999; i++) out.push(Number((i * step).toPrecision(12)));
-    return out;
+    for (let i = 0; i < count + 3; i++) {
+      const v = Number(((first + i) * step).toPrecision(12));
+      if (!Number.isFinite(v) || (i && v <= out.at(-1))) return [lo, hi];
+      out.push(v);
+      if (v >= hi) break;
+    }
+    return out[0] <= lo && out.at(-1) >= hi ? out : [lo, hi];
+  }
+  function fraction(v, lo, hi) {
+    const span = hi - lo;
+    // Opposite finite extremes can have an infinite difference.
+    return Number.isFinite(span) ? (v - lo) / span : (v / 2 - lo / 2) / (hi / 2 - lo / 2);
   }
   function standing() {
     const width = body.clientWidth,
@@ -114,21 +130,33 @@ export function renderChart({ page, data, add, set, svg, select, getMark, amount
     // Bars measure from zero. A line may start higher when zero would flatten it.
     if (bars || (lo > 0 && lo < hi * 0.5)) lo = Math.min(0, lo);
     if (bars || (hi < 0 && hi > lo * 0.5)) hi = Math.max(0, hi);
-    if (lo === hi) [lo, hi] = [lo - 1, hi + 1];
+    if (lo === hi) {
+      const pad = lo - 1 < lo && hi + 1 > hi ? 1 : Math.abs(lo) / 100;
+      lo = Math.max(-Number.MAX_VALUE, lo - pad);
+      hi = Math.min(Number.MAX_VALUE, hi + pad);
+    }
     const marks = ticks(lo, hi, 4);
     [lo, hi] = [marks[0], marks.at(-1)];
     const short = new Intl.NumberFormat('en-US', Math.max(-lo, hi) >= 10000 ? { notation: 'compact' } : { maximumSignificantDigits: 6 });
-    const left = Math.ceil(Math.max(...marks.map((v) => wide(short.format(v))))) + 10,
+    // Compact notation can hide small differences. Very large or tiny values can
+    // also expand into hundreds of digits, where String uses an exponent.
+    let labels = marks.map(short.format);
+    let widest = Math.max(...labels.map(wide));
+    if (new Set(labels).size < marks.length || widest > width / 3) {
+      labels = marks.map(String);
+      widest = Math.max(...labels.map(wide));
+    }
+    const left = Math.ceil(widest) + 10,
       right = width - 10,
       ceiling = unit ? 24 : 10,
       floor = height - 26;
-    const y = (v) => floor - ((v - lo) / (hi - lo)) * (floor - ceiling);
+    const y = (v) => floor - fraction(v, lo, hi) * (floor - ceiling);
     const plot = svg(body, 'svg', { width, height, viewBox: '0 0 ' + width + ' ' + height, tabindex: 0, role: 'group' });
     plot.setAttribute('aria-label', page.title + '. Use the arrow keys to move between values.');
     if (unit) svg(plot, 'text', { x: 0, y: 11 }, unit);
-    for (const v of marks) {
+    for (const [i, v] of marks.entries()) {
       svg(plot, 'line', { x1: left, x2: right, y1: y(v), y2: y(v), class: v === 0 || v === lo ? 'base' : 'grid' });
-      svg(plot, 'text', { x: left - 8, y: y(v) + 4, 'text-anchor': 'end' }, short.format(v));
+      svg(plot, 'text', { x: left - 8, y: y(v) + 4, 'text-anchor': 'end' }, labels[i]);
     }
     // 20240115 is a day. As a plain number, the end of each month would leave a gap.
     const days = xs.map((v) => String(v).replace(/^((?:19|20)\d\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/, '$1-$2-$3'));
@@ -139,11 +167,21 @@ export function renderChart({ page, data, add, set, svg, select, getMark, amount
     else {
       const at = numbers ? xs : page.sorted ? days.map((d) => Date.parse(d)) : xs.map((_, i) => i);
       const [a, b] = [Math.min(...at), Math.max(...at)];
-      const scale = (v) => (a === b ? (left + right) / 2 : left + 8 + ((v - a) / (b - a)) * (right - left - 16));
+      const scale = (v) => (a === b ? (left + right) / 2 : left + 8 + fraction(v, a, b) * (right - left - 16));
       x = (i) => scale(at[i]);
-      if (numbers)
-        for (const v of ticks(a, b, Math.max(2, Math.floor((right - left) / 90))))
-          if (v >= a && v <= b) svg(plot, 'text', { x: scale(v), y: floor + 18, 'text-anchor': 'middle' }, v);
+      if (numbers) {
+        const label = (v, start = 0, end = width) => {
+          const half = wide(String(v)) / 2;
+          const c = Math.max(start + half, Math.min(end - half, scale(v)));
+          return { v, c, half };
+        };
+        const grid = ticks(a, b, Math.max(2, Math.floor((right - left) / 90)));
+        let axis = grid.filter((v) => v >= a && v <= b).map((v) => label(v));
+        // If full-precision labels touch, give each endpoint half the bottom margin.
+        if (axis.some(({ c, half }, i) => i && c - half < axis[i - 1].c + axis[i - 1].half + 8))
+          axis = [label(a, 0, width / 2 - 4), label(b, width / 2 + 4)];
+        for (const { v, c } of axis) svg(plot, 'text', { x: c, y: floor + 18, 'text-anchor': 'middle' }, v);
+      }
     }
     if (bars || !numbers) {
       // Leave out labels before they touch. The first always shows.
