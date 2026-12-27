@@ -120,12 +120,15 @@ export function readingBlocks(blocks) {
   };
   return blocks?.flatMap((node) => {
     if (typeof node === 'string') return node.trim() ? [node] : [];
-    const entries = ['ul', 'ol'].includes(node.tag) ? node.children.filter((c) => c.tag === 'li') : [];
+    // Pandoc 3.7 puts the list's source position on a surrounding div.
+    const inner = node.tag === 'div' ? node.children.filter((c) => typeof c !== 'string' || c.trim()) : [];
+    const list = inner.length === 1 ? inner[0] : node;
+    const entries = ['ul', 'ol'].includes(list.tag) ? list.children.filter((c) => c.tag === 'li') : [];
     if (!entries.length || entries.some((li) => !lines(li).length))
       return node.figure ? [node] : plain(node).map((n) => (n.tag ? { ...n, ...block(node) } : n));
     return entries.map((li, i) => ({
-      tag: node.tag,
-      attrs: node.tag === 'ol' ? { start: String(i + 1) } : undefined,
+      tag: list.tag,
+      attrs: list.tag === 'ol' ? { start: String(i + 1) } : undefined,
       children: plain(li),
       ...block(li),
     }));
