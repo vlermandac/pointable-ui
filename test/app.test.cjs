@@ -100,6 +100,60 @@ each('a tap reaches the agent with the next message', all, async (t, device) => 
   assert.equal((await log()).errors.length, 0);
 });
 
+test('a long title and cell leave room for the note and the exact mark', async (t) => {
+  const title = 'a'.repeat(119) + '👩‍💻'.repeat(2500);
+  const value = 'b'.repeat(119) + 'e\u0301'.repeat(6000);
+  const table = { kind: 'table', title, columns: ['Detail'], rows: [[value]], evidence: 'simulated' };
+  const { mark, write, tap, until, frame, sheet, server, reload, page } = await chat(t, 'desktop', { pages: [table, short.pages[0]] });
+  const id = sheet.revision + '-1.A1';
+  const note = '  Check this.\nKeep the spaces.  ';
+  await mark('A1');
+  await write(note);
+  const { context } = await until((l) => l.context?.includes(note));
+  assert.ok(context.length < 600 && context.isWellFormed());
+  assert.ok(context.includes(id + ' · ' + 'a'.repeat(119) + '… · Simulated · Detail · ' + 'b'.repeat(119) + '…'));
+  assert.deepEqual(JSON.parse((await server.call('inspect', { id })).content[0].text).values, [[value]]);
+  await saved(sheet, value, 'Keep the spaces.');
+  await reload();
+  await frame.locator('[data-code=A1][aria-pressed=true]').waitFor();
+  assert.equal(await frame.locator('#summary').textContent(), 'Detail\n' + value);
+  assert.equal(await frame.locator('#note').inputValue(), note);
+  await page.evaluate(() => (window.hostDeclines = true));
+  await tap('#send');
+  await frame.getByText('Not sent. Your notes are still here.').waitFor();
+  await until((l) => l.context === context);
+  await page.evaluate(() => (window.hostDeclines = false));
+  await tap('#send');
+  const { messages, beside } = await until((l) => l.messages.length);
+  assert.ok(messages[0].length < 350 && messages[0].isWellFormed());
+  assert.ok(messages[0].endsWith('… (' + id + ')\n\n' + note));
+  assert.deepEqual(beside, [null]);
+});
+
+test('notes take priority over previews and can still be sent beyond the context limit', async (t) => {
+  const { mark, write, tap, until, sheet, frame } = await chat(t, 'desktop', short);
+  const id = sheet.revision + '-1.';
+  const first = '🪴'.repeat(3000);
+  const prefix = id + '2\n' + first + '\n' + id + '1\n';
+  const second = 'x'.repeat(12000 - prefix.length);
+  await mark('2');
+  await write(first);
+  await tap('#addMark');
+  await mark('1');
+  await write(second);
+  const { context } = await until((l) => l.context?.includes(second));
+  assert.equal(context, prefix + second);
+  const longer = second + 'y';
+  await write(longer);
+  const { context: warning } = await until((l) => l.context?.includes('Notes omitted'));
+  assert.ok(warning.includes(id + '2 ' + id + '1') && !warning.includes(first));
+  await frame.getByText(/context limit.*Send/).waitFor();
+  await tap('#sendList');
+  const { messages, beside } = await until((l) => l.messages.length);
+  assert.deepEqual(messages, ['> Finding 2 (' + id + '2)\n\n' + first + '\n\n> Finding 1 (' + id + '1)\n\n' + longer]);
+  assert.deepEqual(beside, [null]);
+});
+
 each('the bubble opens where it can be seen', ['desktop', 'web on a phone'], async (t, device) => {
   const { page, frame, mark, write, tap } = await chat(t, device, long);
   // T3 writes messages over the end of the chat.
