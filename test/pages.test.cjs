@@ -202,7 +202,12 @@ test('archive', async () => {
   assert.equal(dimensions(JSON.parse(command('inspect', old + '-4.1')).crop), '360x640');
   // From another folder too: IDs do not depend on where the agent stands.
   fs.mkdirSync('elsewhere');
-  assert.equal(JSON.parse(command('inspect', old.toLowerCase() + '-1.3')).item.value, 28);
+  process.chdir('elsewhere');
+  try {
+    assert.equal(JSON.parse(command('inspect', old.toLowerCase() + '-1.3')).item.value, 28);
+  } finally {
+    process.chdir('..');
+  }
   assert.throws(() => command('inspect', 'M00000-1.1'), /No sheet M00000/);
   assert.throws(() => command('build', 'missing.csv'), /no such file/);
   // The list is all that an agent without the server gets, in the order it needs them.

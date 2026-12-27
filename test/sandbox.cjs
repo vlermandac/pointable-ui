@@ -99,29 +99,28 @@ async function visit(browser, { phone = false, width = phone ? 360 : 728, height
       assert.match(await page.textContent('#status'), /^Copied/);
     },
     async close() {
-      assert.deepEqual(errors, []);
       await page.close();
+      assert.deepEqual(errors, []);
     },
   };
 }
 
-// One named test on a desktop reply and on a phone, with a single browser.
+// Share the browser process within a file. Each visit still gets a fresh context.
+let shared;
+test.after(async () => (await shared)?.close());
+
 function onBoth(name, work, sizes = {}) {
   test(name, { concurrency: true }, async (t) => {
-    const browser = await launch();
-    try {
-      await Promise.all(
-        [false, true].map((phone) =>
-          t.test(phone ? 'phone' : 'desktop', async () => {
-            const reader = await visit(browser, { phone, ...sizes[phone ? 'phone' : 'desktop'] });
-            await work(reader);
-            await reader.close();
-          }),
-        ),
-      );
-    } finally {
-      await browser.close();
-    }
+    const browser = await (shared ??= launch());
+    await Promise.all(
+      [false, true].map((phone) =>
+        t.test(phone ? 'phone' : 'desktop', async (device) => {
+          const reader = await visit(browser, { phone, ...sizes[phone ? 'phone' : 'desktop'] });
+          device.after(reader.close);
+          await work(reader);
+        }),
+      ),
+    );
   });
 }
 

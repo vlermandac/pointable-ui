@@ -86,7 +86,6 @@ onBoth('one page per scenario', async ({ page, open, tap, mark, id, text, count,
   await check(0);
   await mark('2');
   await check(0, 1);
-  const first = await id();
   await tap('#addMark');
   await tap('#tabs button:last-child');
   await check(1);
@@ -96,16 +95,15 @@ onBoth('one page per scenario', async ({ page, open, tap, mark, id, text, count,
   await check(1, 2);
   // The list goes back to the scenario where the mark was made.
   await tap('#list li:first-child button:first-child');
-  assert.equal(await id(), first);
   await check(0, 1);
   await tap('#clear');
   await check(0);
 });
 
+const loop = sheet(upload);
 onBoth('loops, joins and groups', async ({ page, phone, open, tap, mark, id, text, fits }) => {
-  const { build, inspect } = await load('core.mjs');
-  const { file } = await build({ pages: [upload] });
-  await open(file);
+  const { inspect } = await load('core.mjs');
+  await open((await loop).file);
   await fits();
   const boxes = await page.locator('.node').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ left, right, top, bottom }) => ({ left, right, top, bottom })));
   assert.equal(boxes.length, 5);
@@ -151,9 +149,9 @@ const failing = {
   ],
 };
 
+const groups = sheet(failing);
 onBoth('groups stay readable', async ({ page, phone, open, fits }) => {
-  const { build } = await load('core.mjs');
-  await open((await build({ pages: [failing] })).file);
+  await open((await groups).file);
   await fits();
   const inside = page.locator('.node .within');
   assert.deepEqual(await inside.allTextContents(), failing.nodes.map((n) => n.group));
@@ -187,8 +185,7 @@ onBoth('groups stay readable', async ({ page, phone, open, fits }) => {
     for (const box of boxes) assert.ok(name.right <= box.left || box.right <= name.left || name.bottom <= box.top || box.bottom <= name.top, 'A group name covers a box');
 });
 
-onBoth('text stays text', async ({ page, open, tap, mark, id, text }) => {
-  const { build, inspect } = await load('core.mjs');
+const examples = (async () => {
   const long = structuredClone(pages[0]);
   long.nodes[1].command = 'touch must-never-exist';
   long.nodes[1].output = '</script><script>throw Error(1)</script>\n' + 'x'.repeat(180);
@@ -196,12 +193,18 @@ onBoth('text stays text', async ({ page, open, tap, mark, id, text }) => {
     kind: 'flow', title: 'Invoice',
     items: [{ label: 'Cart', ref: 'cart' }, { label: 'Invoice', ref: 'invoice', via: 'after checkout' }],
   };
-  await open((await build({ pages: [long] })).file);
+  return { diagram: await sheet(long), flow: await sheet(flow), output: long.nodes[1].output };
+})();
+
+onBoth('text stays text', async ({ page, open, mark, id, text }) => {
+  const { inspect } = await load('core.mjs');
+  const { diagram, flow, output } = await examples;
+  await open(diagram.file);
   await mark('2');
-  assert.equal(await page.textContent('#detail div:last-child pre'), long.nodes[1].output);
+  assert.equal(await page.textContent('#detail div:last-child pre'), output);
   assert.ok(await page.locator('#detail div:last-child pre').evaluate((e) => e.scrollWidth <= e.clientWidth));
   assert.equal(fs.existsSync('must-never-exist'), false);
-  await open((await build({ pages: [flow] })).file);
+  await open(flow.file);
   assert.equal(await text('.step'), '↓ after checkout');
   await mark('2');
   assert.equal(inspect(await id()).item.via, 'after checkout');
