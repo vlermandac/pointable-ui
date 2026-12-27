@@ -37,7 +37,7 @@ test('reading a data file', async () => {
   const objects = read('[{"a":1},{"a":2,"b":{"c":3}}]', undefined, 'data.json');
   assert.deepEqual([objects.columns, objects.rows, objects.start], [['a', 'b'], [[1, null], [2, '{"c":3}']], 'A1']);
   const json = (text) => read(text, undefined, 'data.json');
-  for (const text of ['[null]', '[{"a":1},null]', '[["a"],{"a":1}]', '[1]', '{"a":1}'])
+  for (const text of ['[null]', '[{"a":1},null]', '[{"a":9007199254740993},null]', '[["a"],{"a":1}]', '[1]', '{"a":1}'])
     assert.throws(() => json(text), /expected a JSON array of objects or rows/, text);
   assert.throws(() => json('[["a","b"],[3]]'), /row 2 has 1 fields, the header has 2/);
 });
@@ -55,6 +55,41 @@ test('values stay what the file says', async () => {
   // Also in a spec with its rows inside.
   write('spec.json', '{"kind":"table","title":"T","columns":["id"],"rows":[[' + id + ']]}');
   assert.deepEqual(inspect((await build('spec.json')).revision + '-1.A1').values, [[id]]);
+});
+
+test('JSON keeps unsafe integer literals as text', async () => {
+  const { parseJson } = await load('data.mjs');
+  assert.equal(parseJson('9007199254740992'), '9007199254740992');
+  assert.equal(parseJson(' \n-9007199254740993'), '-9007199254740993');
+  assert.deepEqual(parseJson('[-9007199254740992]'), ['-9007199254740992']);
+  assert.deepEqual(parseJson('[0,9007199254740993]'), [0, '9007199254740993']);
+  const huge = '9'.repeat(320);
+  assert.deepEqual(parseJson('{"n":' + huge + '}'), { n: huge });
+  for (const text of [
+    '{"n":1,"n":[-0,999999999999999,0.1234567890123456789,1e20,"9007199254740993"]}',
+    '[-0,9007199254740991,-9007199254740991,9007199254740993e0]',
+    '{"id":9007199254740993,"id":9007199254740992.0}',
+  ]) assert.deepEqual(parseJson(text), JSON.parse(text));
+  assert.deepEqual(parseJson('{"id":9007199254740992.0,"\\u0069d":9007199254740993}'), { id: '9007199254740993' });
+  for (const text of ['[01]', '[1e]', '[1,]', '[09007199254740993]', '[9007199254740993e]', '[9007199254740993,]'])
+    assert.throws(() => parseJson(text), SyntaxError);
+});
+
+test('adjacent JSON IDs stay distinct in table keys and chart labels', async () => {
+  const { build, inspect } = await ready;
+  const ids = ['9007199254740992', '9007199254740993'];
+  const text = '[{"id":9007199254740992,"n":1},{"id":9007199254740993,"n":2}]';
+  const file = write('ids.json', '\uFEFF' + text);
+  const { revision } = await build({ pages: [{ kind: 'table', file, key: 'id' }, { kind: 'chart', file }] });
+  const table = inspect(revision + '-1.A1-A2');
+  assert.deepEqual(table.keys, ids);
+  assert.deepEqual(table.values, [[ids[0]], [ids[1]]]);
+  assert.equal(table.changed, undefined);
+  const chart = inspect(revision + '-2.M1S1');
+  assert.deepEqual(chart.series[0].values, [[ids[0], 1], [ids[1], 2]]);
+  assert.equal(chart.changed, undefined);
+  write(file, text);
+  assert.equal(inspect(revision + '-2.A2').changed, true);
 });
 
 onBoth('numbers as people read them', async ({ page, open, mark, text, fits }) => {

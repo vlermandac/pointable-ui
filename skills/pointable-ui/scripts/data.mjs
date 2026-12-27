@@ -41,8 +41,12 @@ function typed(rows, width) {
       for (const r of rows) if (r[j] !== null) r[j] = Number(r[j]);
   }
 }
-export const parseJson = (text) =>
-  JSON.parse(text, (_, v, { source } = {}) => (typeof v === 'number' && whole.test(source) && altered(source) ? source : v));
+export function parseJson(text) {
+  // An unsafe integer needs at least 16 digits at the start of a JSON value.
+  // A match inside a string just means the reviver takes a closer look.
+  if (!/(?:^|[\s\[,:])-?\d{16}/.test(text)) return JSON.parse(text);
+  return JSON.parse(text, (_, v, { source } = {}) => (typeof v === 'number' && whole.test(source) && altered(source) ? source : v));
+}
 
 // Coordinates are those of the file, so B7 is the cell a spreadsheet would show as B7.
 export function readTable(file, range) {
