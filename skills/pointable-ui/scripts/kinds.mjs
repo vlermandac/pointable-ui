@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { codec } from './marks.mjs';
-import { checkTable, inspectChart, prepareChart, readTable, shorten } from './data.mjs';
+import { checkTable, inspectChart, prepareChart, readTableSource, shorten } from './data.mjs';
 import { graph, inspectDiagram, prepareDiagram } from './diagram.mjs';
 import { inspectSimulation, prepareExplorer } from './explorer.mjs';
 import { inspectGuide, prepareGuide } from './guide.mjs';
@@ -181,12 +181,13 @@ export const kinds = {
         return { columns, rows, start, keys, grid: p.start !== undefined || undefined };
       }
       const file = resolve(base, p.file);
-      const { total, ...table } = shorten(readTable(file, p.range));
+      const { table: data, source } = readTableSource(file, p.range);
+      const { total, ...table } = shorten(data);
       const j = p.key === undefined ? -1 : table.columns.indexOf(p.key);
       check(p.key === undefined || j >= 0, 'key names “' + p.key + '”. Columns: ' + table.columns.join(', '));
       const keys = j < 0 ? p.keys : table.rows.map((r) => String(r[j]));
       checkTable({ ...table, keys });
-      return { ...table, keys, grid: true, source: { file, sha256: hash(readFileSync(file)) } };
+      return { ...table, keys, grid: true, source };
     },
     view: ({ keys, source, ...page }) => page,
     inspect(page, { code }) {
@@ -214,10 +215,10 @@ export const kinds = {
     prepare(p, { base }) {
       if (p.items) return listItems(p, 'chart');
       const file = p.file && resolve(base, p.file);
-      const table = file ? readTable(file, p.range) : { start: 'A2', ...p };
+      const data = file && readTableSource(file, p.range);
+      const table = data ? data.table : { start: 'A2', ...p };
       checkTable(table);
-      const chart = prepareChart(p, table);
-      return { ...chart, source: file && { file, sha256: hash(readFileSync(file)) } };
+      return { ...prepareChart(p, table), source: data && data.source };
     },
     view: ({ source, ...page }) => (page.items ? itemKind.view(page) : page),
     inspect(page, mark) {
