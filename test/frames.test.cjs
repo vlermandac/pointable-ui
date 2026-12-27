@@ -8,12 +8,15 @@ sample('sine=frequency=440:duration=2', 'sample.wav');
 const ready = (async () => {
   const { build, inspect } = await load('core.mjs');
   const pages = [{ kind: 'video', title: 'VFR', file: 'variable.webm' }, { kind: 'audio', title: 'Audio', file: 'sample.wav' }];
-  return { build, inspect, ...(await build({ pages })) };
+  const reference = execFileSync('ffmpeg', ['-loglevel', 'error', '-ss', '0.4', '-i', 'variable.webm', '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1']);
+  return { build, inspect, reference, ...(await build({ pages })) };
 })();
 
 // The index of a file tells the time of each frame, and a mark goes straight to its own.
 test('frame times and late frames are those of the decoded clip', async () => {
-  const { build, inspect } = await ready;
+  const { build, inspect, revision } = await ready;
+  for (const bad of ['F0', 'F6', 'F03', 'F3R000000', 'F3R1', 'F3RIIIIII'])
+    assert.throws(() => inspect(revision + '-1.' + bad), bad);
   const { frameTimes } = await load('frames.mjs');
   const media = (command, ...args) => execFileSync(command, ['-v', 'error', ...args], { maxBuffer: 1e8 });
   // Frames right before a key frame can depend on it and on others long before it.
@@ -55,7 +58,7 @@ test('a heavy recording', async () => {
 });
 
 onBoth('frames of a clip', async ({ page, open, tap, id, text, copies, fits }) => {
-  const { file, inspect } = await ready;
+  const { file, inspect, reference } = await ready;
   const wait = (code) => page.waitForFunction((end) => document.querySelector('#id').value.endsWith(end), code);
   const video = page.locator('video');
   const seek = (seconds) =>
@@ -92,14 +95,11 @@ onBoth('frames of a clip', async ({ page, open, tap, id, text, copies, fits }) =
   assert.deepEqual([selected.frame.index, selected.frame.time], [2, '0:00.400']);
   assert.equal(dimensions(selected.crop), selected.geometry.split('+')[0]);
   // The saved frame and its crop hold the same pixels as the clip.
-  const reference = execFileSync('ffmpeg', ['-loglevel', 'error', '-ss', '0.4', '-i', 'variable.webm', '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1']);
   assert.deepEqual(pixels(selected.frame.file), reference);
   assert.deepEqual(
     pixels(selected.crop),
     execFileSync('magick', [selected.frame.file, '-crop', selected.geometry, '+repage', '-depth', '8', 'rgb:-']),
   );
-  for (const bad of ['F0', 'F6', 'F03', 'F3R000000', 'F3R1', 'F3RIIIIII'])
-    assert.throws(() => inspect(whole.replace(/F3$/, bad)), bad);
   await tap('#addMark');
   await tap('#wholeFrame');
   assert.equal(await id(), whole);

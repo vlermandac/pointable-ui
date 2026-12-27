@@ -296,7 +296,7 @@ each('one tap opens full screen, also right after scrolling the chat', ['desktop
 });
 
 each('T3 can say no', ['desktop', 'iPhone app'], async (t, device) => {
-  const { tap, mark, write, until, page, frame, server } = await chat(t, device, short);
+  const { tap, mark, write, until, page, frame } = await chat(t, device, short);
   await page.evaluate(() => (window.hostBusy = true));
   await tap('#expand');
   await frame.getByText('Tap full screen once more.').waitFor();
@@ -316,7 +316,6 @@ each('T3 can say no', ['desktop', 'iPhone app'], async (t, device) => {
   await mark('3');
   await frame.getByText('Could not share this. Copy the ID and paste it in the chat.').waitFor();
   assert.ok(await frame.locator('#copy').isVisible());
-  server.sleep();
 });
 
 const page = async (server) => (await server.rpc('resources/read', { uri: 'ui://marks/sheet' })).contents[0].text;

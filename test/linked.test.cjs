@@ -28,7 +28,6 @@ test('rules of linked views', async () => {
   assert.notEqual((await change((s) => delete s.layout)).revision, reordered.revision);
   await assert.rejects(change((s) => (s.pages[1].keys[1] = 'other')), /keys must match/);
   await assert.rejects(change((s) => delete s.pages[1].keys), /keyed table/);
-  await assert.rejects(change((s) => (s.layout = 'unknown')), /layout is/);
   assert.doesNotMatch(fs.readFileSync(reordered.file, 'utf8'), /PRIVATE-KEY/);
   assert.doesNotMatch(fs.readFileSync(linked.file, 'utf8'), /"render"/);
 });

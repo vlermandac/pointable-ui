@@ -37,7 +37,9 @@ const latency = path.join(references, 'latency.ipynb');
 const ready = (async () => {
   const { build, inspect } = await load('core.mjs');
   const pages = [{ kind: 'notebook', title: 'Rich', file: 'rich.ipynb' }, { kind: 'notebook', title: 'Latency', file: latency }];
-  return { inspect, plain: await build(latency), rich: await build('rich.ipynb'), both: await build({ pages }) };
+  const rich = await build('rich.ipynb');
+  assert.doesNotMatch(fs.readFileSync(rich.file, 'utf8'), /PRIVATE-STYLE/);
+  return { inspect, plain: await build(latency), rich, both: await build({ pages }) };
 })();
 
 onBoth('cells, lines and ranges', async ({ page, open, tap, mark, id, text, count, copies, fits }) => {
@@ -85,7 +87,6 @@ onBoth('cells, lines and ranges', async ({ page, open, tap, mark, id, text, coun
 
 onBoth('formulas, plots, tables and errors', async ({ page, open, tap, mark, id, text, count, copies, fits }) => {
   const { inspect, rich } = await ready;
-  assert.doesNotMatch(fs.readFileSync(rich.file, 'utf8'), /PRIVATE-STYLE/);
   await open(rich.file);
   await fits();
   assert.equal(await count('math mfrac'), 1);

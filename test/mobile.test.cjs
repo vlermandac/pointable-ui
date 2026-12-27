@@ -1,5 +1,5 @@
-// The same journey on the iPhone app for every kind of page: change page in the reply, open full
-// screen, read by swiping, mark with a tap, change page there and go back.
+// Each kind of page on the iPhone app. Switch to it in a reply, read it in full screen,
+// switch again and check which page comes back to the chat.
 const { assert, fs, launch, path, references, sample, skill, test } = require('./sandbox.cjs');
 const { execFileSync } = require('node:child_process');
 const { describe } = require('node:test');
@@ -12,16 +12,21 @@ const sampled = (name) => path.join(skill, 'demo/samples', name);
 // Relative paths in the examples start at the references folder.
 const absolute = (value) =>
   JSON.parse(JSON.stringify(value), (key, v) => (key === 'file' && typeof v === 'string' ? path.resolve(references, v) : v));
-// Enough pages for the arrows, or two for the tabs.
-const several = (page, n = 8) => ({ pages: Array.from({ length: n }, (_, i) => ({ ...page, title: page.title + ' ' + (i + 1) })) });
+// The reader switches to the second page. Give it enough neighbors for arrows or tabs
+// without making eight copies of a video, PDF or notebook.
+const several = (page, n = 8) => ({
+  pages: Array.from({ length: n }, (_, i) =>
+    i === 1 ? page : { kind: 'items', title: 'Page ' + (i + 1), items: [{ label: 'Next', ref: 'next' }] },
+  ),
+});
 
 // A document with pages as tall as a phone, like a PDF made for one.
-function paper() {
+const paper = (() => {
   const zones = Array.from({ length: 9 }, (_, i) => ({ label: 'Paragraph ' + (i + 1), ref: 'p' + (i + 1), rect: [0.05, 0.04 + i * 0.104, 0.95, 0.12 + i * 0.104] }));
   const draw = zones.map((_, i) => `rectangle 31,${44 + i * 115} 590,${132 + i * 115}`).join(' ');
   execFileSync('magick', ['-size', '621x1105', 'xc:white', '-fill', '#ccd', '-draw', draw, 'paper.png']);
   return { kind: 'image', title: 'Paper', file: path.resolve('paper.png'), zones };
-}
+})();
 const lots = (n, make) => Array.from({ length: n }, (_, i) => make(i + 1));
 const kinds = {
   'long list': () => several({ kind: 'items', title: 'Findings', items: lots(24, (i) => ({ label: 'Finding ' + i, ref: 'f' + i, detail: 'Something to look at.' })) }),
@@ -31,8 +36,8 @@ const kinds = {
   'long text': () => (fs.writeFileSync('long.md', lots(60, (i) => 'Paragraph ' + i + ' of a long document.').join('\n\n')), several({ kind: 'text', title: 'Notes', file: path.resolve('long.md') })),
   'whole notebook': () => several({ kind: 'notebook', title: 'Transit', file: sampled('transit.ipynb') }),
   'tall picture': () => several({ kind: 'choices', title: 'Cover', options: example('choices').options }),
-  'image with parts': () => several(paper()),
-  'image without parts': () => several({ ...paper(), zones: undefined }),
+  'image with parts': () => several(paper),
+  'image without parts': () => several({ ...paper, zones: undefined }),
   'wide image': () => several({ kind: 'image', title: 'Slide', file: sampled('atacama.jpg') }),
   pdf: () => several(example('pdf')),
   text: () => several(example('text')),
@@ -47,7 +52,7 @@ const kinds = {
   choices: () => several(example('choices')),
   audio: () => several(example('audio')),
   video: () => several(example('video')),
-  web: () => example('web'),
+  web: () => ({ pages: [example('web')] }),
   'a few pages, as tabs': () => several({ ...example('text'), title: 'Notes' }, 3),
   linked: () => example('layouts', 0),
   versions: () => example('layouts', 1),
@@ -79,24 +84,23 @@ async function phone(t, spec, { platform = 'phone', over = true, ...device } = {
     await send('touchStart', { x, y });
     await page.waitForTimeout(rest);
     for (let i = 1; i <= 8; i++) await send('touchMove', { x: x + ((u - x) * i) / 8, y: y + ((v - y) * i) / 8 });
+    // Stop the finger before lifting it. Otherwise a tap can just stop the fling.
+    await page.waitForTimeout(120);
     await send('touchEnd');
-    await page.waitForTimeout(350);
   }
-  // The switcher takes a different form with many pages, a few, versions and settings.
-  const switcher = async () => {
-    for (const selector of ['#next', '#tabs button[aria-pressed="false"] >> nth=0', '#revisionTabs button[aria-pressed="false"] >> nth=0'])
-      if (await frame.locator(selector).isVisible()) return frame.locator(selector);
-  };
+  // Many pages have arrows, a few have tabs. Comparisons have their own tabs.
+  const switcher = frame.locator('#next:visible, #tabs button[aria-pressed="false"]:visible, #revisionTabs button[aria-pressed="false"]:visible').first();
   const shown = () =>
     frame.locator('main').evaluate(() => {
       const on = (id) => [...document.querySelectorAll('#' + id + ' [aria-pressed="true"]')].map((b) => b.textContent).join();
       return [document.querySelector('#pageName').textContent, on('tabs'), on('revisionTabs')].join('|');
     });
   const mode = async () => (await log()).modes.at(-1) ?? 'inline';
-  const settled = async (name) => {
+  const settled = async (name, expected) => {
     await until((l) => l.modes.at(-1) === name);
     await frame.locator('html[data-mode="' + name + '"] #status:not(:empty)').waitFor({ state: 'attached' });
-    await page.waitForTimeout(300);
+    // A new frame starts on the default page until the agent returns its saved state.
+    if (expected !== undefined) await t.waitFor(async () => assert.equal(await shown(), expected), { timeout: 8000 });
   };
   return { page, server, sheet, frame, until, swipe, switcher, shown, mode, settled };
 }
@@ -115,19 +119,12 @@ for (const [name, spec] of Object.entries(kinds))
   test(name, async (t) => {
     const { page, frame, swipe, switcher, shown, mode, settled } = await phone(t, spec());
     const first = await shown();
-    // The page changes in the reply itself.
-    let control = await switcher();
-    if (control) {
-      await control.tap();
-      await page.waitForTimeout(400);
-      assert.equal(await mode(), 'inline', 'Changing page opened full screen');
-      assert.notEqual(await shown(), first, 'The page did not change in the reply');
-    }
+    await switcher.tap();
+    assert.equal(await mode(), 'inline', 'Changing page opened full screen');
     const chosen = await shown();
-    await page.waitForTimeout(400);
+    assert.notEqual(chosen, first, 'The page did not change in the reply');
     await frame.locator('#open:visible, #expand:visible').first().tap();
-    await settled('fullscreen');
-    assert.equal(await shown(), chosen, 'Full screen opened another page');
+    await settled('fullscreen', chosen);
 
     // Nothing starts behind the title bar.
     const starts = await frame.locator('main').evaluate((main) => {
@@ -150,28 +147,26 @@ for (const [name, spec] of Object.entries(kinds))
     const before = await top();
     for (const y of [640, 420]) await swipe([200, y], [200, y - 260]);
     assert.ok(await frame.locator('#bubble').isHidden(), 'A swipe marked something');
-    if (more > 60) assert.ok((await top()) > before, 'A swipe did not scroll');
+    if (more > 60) await t.waitFor(async () => assert.ok((await top()) > before, 'A swipe did not scroll'));
 
     // The switcher stays in reach at the end of the page.
-    control = await switcher();
-    if (control) {
-      await frame.locator('main').evaluate(() => scrollTo(0, 1e6));
-      await page.waitForTimeout(1200); // A tap while the page still glides only stops it.
-      const { y } = await control.boundingBox();
-      assert.ok(y >= BAR && y < 874, 'The switcher is at ' + y + ' px');
-      await control.tap();
-      await page.waitForTimeout(300);
-      assert.notEqual(await shown(), chosen, 'The page did not change in full screen');
-    }
+    await frame.locator('main').evaluate(async () => {
+      scrollTo(0, 1e6);
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    });
+    const { y } = await switcher.boundingBox();
+    assert.ok(y >= BAR && y < 874, 'The switcher is at ' + y + ' px');
+    await switcher.tap();
     const last = await shown();
+    assert.notEqual(last, chosen, 'The page did not change in full screen');
     await page.locator('#close').tap();
-    await settled('inline');
-    assert.equal(await shown(), last, 'The reply went back to another page');
+    await settled('inline', last);
   });
 
 for (const [name, platform] of [['the iPhone app', 'phone'], ['the web app', 'web']])
   test('an image in full screen, ' + name, async (t) => {
-    const { frame, page, swipe, settled } = await phone(t, several(paper()), { platform });
+    const { frame, page, swipe, settled } = await phone(t, { pages: [paper] }, { platform });
     await frame.locator('#open:visible, #expand:visible').first().tap();
     await settled('fullscreen');
     const { x, y, width, height } = await frame.locator('#stage').boundingBox();
@@ -213,10 +208,10 @@ test('a note is written in full screen, never under the message box', async (t) 
   await page.locator('#close').tap();
   await settled('inline');
   // The note is still there, and changing it goes back to full screen.
-  assert.equal(await frame.locator('#note').inputValue(), 'Fade this out');
+  await t.waitFor(async () => assert.equal(await frame.locator('#note').inputValue(), 'Fade this out'));
   await frame.locator('#note').tap();
   await settled('fullscreen');
-  assert.equal(await frame.locator('#note').inputValue(), 'Fade this out');
+  await t.waitFor(async () => assert.equal(await frame.locator('#note').inputValue(), 'Fade this out'));
   await frame.locator('#send').tap();
   const { messages } = await until((l) => l.messages.length);
   assert.match(messages[0], /Fade this out$/);
@@ -275,7 +270,7 @@ test('a frame of a portrait video fills the width', async (t) => {
 });
 
 test('a page that full screen cannot keep is announced', async (t) => {
-  const { frame, server, settled, shown } = await phone(t, several(paper()));
+  const { frame, server, settled, shown } = await phone(t, { pages: Array(8).fill(paper) });
   const open = frame.locator('#open');
   assert.equal(await open.innerText(), 'Open full screen');
   server.sleep();
@@ -292,7 +287,7 @@ test('a page that full screen cannot keep is announced', async (t) => {
 });
 
 test('full screen on a computer makes a page larger', async (t) => {
-  const { frame, settled, page } = await phone(t, several(paper(), 2), {
+  const { frame, settled, page } = await phone(t, { pages: [paper] }, {
     platform: 'web', isMobile: false, hasTouch: false, viewport: { width: 1400, height: 1000 },
   });
   const width = async () => (await frame.locator('#stage').boundingBox()).width;
