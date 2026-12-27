@@ -142,15 +142,21 @@ export function renderDiagram({ page, data, add, svg, select, chip, evidence, pl
   }
   function layout() {
     const room = data.clientWidth;
+    // Each probe resizes the board in place.
+    function fit(widths, across, framed = true) {
+      for (const w of widths) {
+        if (w > room) continue;
+        const graph = arrange(w, across, framed);
+        if (graph.width <= room) return graph;
+      }
+    }
     let found;
-    const widths = [230, 200, 175, 155, 138, 120, 106];
-    if (page.direction === 'right' && room >= 600)
-      found = widths.slice(2, 5).map((w) => [w, true]).find((option) => arrange(...option).width <= room);
-    const down = (framed) => widths.filter((w) => w <= room).map((w) => [w, false, framed]).find((option) => arrange(...option).width <= room);
+    if (page.direction === 'right' && room >= 600) found = fit([175, 155, 138], true);
+    const down = (framed) => fit([230, 200, 175, 155, 138, 120], false, framed) ?? arrange(106, false, framed);
     found ??= down(true);
-    // Frames side by side can be too wide for a phone. There each box names its group.
-    if (!found && groups.length && arrange(106, false).width * 0.84 > room) found = down(false) ?? [106, false, false];
-    const { at, areas, routes, left, top, width, height } = arrange(...(found ?? [106, false]));
+    // On phones each box can name its group.
+    if (groups.length && found.width * 0.84 > room) found = down(false);
+    const { at, areas, routes, left, top, width, height } = found;
     // Slightly too wide is better a little smaller than cut off. Beyond that it scrolls.
     const scale = room / width < 1 && room / width > 0.84 ? room / width : 1;
     const trim = (size) => (scale < 1 ? size * (scale - 1) + 'px' : '');
