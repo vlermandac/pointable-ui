@@ -1,0 +1,56 @@
+name: Headless tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ^24.4.0
+          package-manager-cache: false
+
+      - name: Install media and document tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ffmpeg imagemagick pandoc poppler-utils python3-pygments texlive-latex-base
+          # The suite skips the SyncTeX test if this fixture fails to compile.
+          pdflatex -halt-on-error -synctex=1 -output-directory="$RUNNER_TEMP" \
+            skills/pointable-ui/references/data/note.tex
+
+      - name: Install Playwright's pinned Chromium
+        run: |
+          npm ci --ignore-scripts
+          node_modules/.bin/playwright-core install --no-shell chromium
+          chrome=$(node -p "require('playwright-core').chromium.executablePath()")
+          [[ -x "$chrome" && "$chrome" =~ ^/[a-zA-Z0-9_./-]+$ ]]
+          echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
+
+          # The CLI launches Chrome directly. Allow its sandbox on Ubuntu, just for this binary.
+          if grep -qx 1 /proc/sys/kernel/apparmor_restrict_unprivileged_userns; then
+            sudo apparmor_parser -r <<EOF
+          abi <abi/5.0>,
+          profile pointable-chrome "$chrome" flags=(unconfined) {
+            userns,
+            @{exec_path} mr,
+          }
+          EOF
+          fi
+
+      - run: npm test
