@@ -136,7 +136,7 @@ export function serve() {
       }
       unread.push({ sheet, size, at: Date.now() });
       return {
-        content: [text(`Shown to the user as ${revision} (${names}). Their marks arrive with their next message, as IDs like ${revision}-1.2 for inspect.`)],
+        content: [text(`Shown to the user as ${revision} (${names}). Inspect mark IDs in the user's next message.`)],
         // Each showing keeps its own marks, also when it repeats an earlier sheet.
         structuredContent: { revision, view: revision + '-' + randomBytes(4).toString('hex') },
       };
