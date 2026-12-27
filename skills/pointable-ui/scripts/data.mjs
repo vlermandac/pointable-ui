@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { codec } from './marks.mjs';
+import { hash } from './tools.mjs';
 
 const { cell, col } = codec();
 const CELLS = 6000; // Enough for a table someone reads. A longer one names the rows it left out.
@@ -44,9 +45,19 @@ function typed(rows, width) {
 export const parseJson = (text) =>
   JSON.parse(text, (_, v, { source } = {}) => (typeof v === 'number' && whole.test(source) && altered(source) ? source : v));
 
-// Coordinates are those of the file, so B7 is the cell a spreadsheet would show as B7.
 export function readTable(file, range) {
-  const text = readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+  return parseTable(file, range, readFileSync(file, 'utf8'));
+}
+
+export function readTableSource(file, range) {
+  const bytes = readFileSync(file);
+  const table = parseTable(file, range, bytes.toString('utf8'));
+  return { table, source: { file, sha256: hash(bytes) } };
+}
+
+// Coordinates are those of the file, so B7 is the cell a spreadsheet would show as B7.
+function parseTable(file, range, raw) {
+  const text = raw.replace(/^\uFEFF/, '');
   const type = extname(file).toLowerCase();
   let header, body, first;
   if (type === '.json') {
