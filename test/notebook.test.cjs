@@ -46,6 +46,15 @@ onBoth('cells, lines and ranges', async ({ page, open, tap, mark, id, text, coun
   await fits();
   await mark('C1');
   assert.equal(inspect(await id()).cells[0].id, 'intro');
+  // A matching view stays mounted for check. An explicit jump still rebuilds it and restores the mark.
+  const mounted = await page.locator('[data-code=C1]').evaluate((cell) => {
+    window.sheet.switchView(0, false);
+    const kept = cell.isConnected;
+    window.sheet.go(0);
+    return [kept, cell.isConnected];
+  });
+  assert.deepEqual(mounted, [true, false]);
+  assert.equal(inspect(await id()).cells[0].id, 'intro');
   await mark('C2L2');
   assert.equal(inspect(await id()).cells[0].text, 'ms = [83, 87, 91, 95, 644]');
   await tap('#nbRange');
