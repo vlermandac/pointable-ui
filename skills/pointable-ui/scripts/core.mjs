@@ -166,28 +166,39 @@ function find(revision) {
 }
 // Older archives name each copy after its page.
 const asset = (p, i) => p.asset ?? i + 1 + extname(p.file ?? '').toLowerCase();
-function verified(dir, name, sha256) {
-  const file = join(dir, name);
-  check(hash(readFileSync(file)) === sha256, 'Snapshot media changed: ' + file);
-  return file;
+function verified(file, sha256) {
+  const bytes = readFileSync(file);
+  check(hash(bytes) === sha256, 'Snapshot media changed: ' + file);
+  return bytes;
 }
 
 // ---- What the viewer receives ----
 const LIGHT = 400_000;
+const dataUrl = (mime, bytes) => 'data:' + mime + ';base64,' + bytes.toString('base64');
 // The archive keeps the original. The sheet can use a lighter copy, which phones open much faster.
 // `share` is how many pages divide what T3 can show. A long song gets a lower rate, down to where it is heard.
-async function displayCopy(file, { mime, duration }, share) {
+// Verify synchronously so a bad snapshot stops audio before the waveform starts.
+function displaySource(file, { mime, duration, sha256 }, share) {
+  const bytes = verified(file, sha256);
+  const size = bytes.length;
   const rate = Math.min(192, Math.floor(26e6 / duration / share));
   const sound = mime === 'audio/wav' && rate >= 96;
-  if (statSync(file).size < LIGHT || !(sound || mime.startsWith('image/'))) return [file, mime];
+  if (size < LIGHT || !(sound || mime.startsWith('image/'))) return dataUrl(mime, bytes);
   const [light, type] = sound ? [file + '.view.m4a', 'audio/mp4'] : [file + '.view.webp', 'image/webp'];
-  if (!existsSync(light)) {
+  // A queued conversion must not hold on to the original. Verify it again if we need it later.
+  if (existsSync(light)) return smallerCopy() ?? dataUrl(mime, bytes);
+  return convert();
+
+  function smallerCopy() {
+    if (statSync(light).size < size) return dataUrl(type, readFileSync(light));
+  }
+  async function convert() {
     const made = light + randomUUID();
     if (sound) await run('ffmpeg', ['-v', 'error', '-nostdin', '-i', file, '-vn', '-c:a', 'aac', '-b:a', rate + 'k', '-f', 'mp4', made]);
     else await run('magick', [raster(file), '-resize', '2400x12000>', '-quality', 90, '-define', 'webp:method=2', 'webp:' + made]);
     renameSync(made, light);
+    return smallerCopy() ?? dataUrl(mime, verified(file, sha256));
   }
-  return statSync(light).size < statSync(file).size ? [light, type] : [file, mime];
 }
 // Optional display data only. The player and time fields work without it.
 async function audioEnvelope(path, duration) {
@@ -215,10 +226,7 @@ export async function open(revision) {
   const { dir, layout, pages } = find(revision);
   const sheets = await all(pages, async (page, i) => {
     const tools = {
-      async src(p) {
-        const [file, type] = await displayCopy(verified(dir, asset(p, i), p.sha256), p, pages.length);
-        return 'data:' + type + ';base64,' + readFileSync(file, 'base64');
-      },
+      src: (p) => displaySource(join(dir, asset(p, i)), p, pages.length),
       wave: (p) => audioEnvelope(join(dir, asset(p, i)), p.duration),
     };
     const { origin, file, path, sha256, mime, asset: _, ...view } = await kinds[page.kind].view(page, tools);
@@ -294,7 +302,11 @@ export function inspect(id, run = runNow) {
   const p = pages[i];
   check(p, 'Page not found');
   if (p.kind !== 'image') check(sep === '.', 'Expected a dot before the last part');
-  const path = ({ sha256, ...q }) => verified(dir, asset(q, i), sha256);
+  const path = (q) => {
+    const file = join(dir, asset(q, i));
+    verified(file, q.sha256);
+    return file;
+  };
   const media = ['image', 'audio', 'video'].includes(p.kind);
   const snapshot = media ? path(p) : undefined;
   return {
