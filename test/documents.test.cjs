@@ -93,6 +93,36 @@ onBoth('Markdown and code', async ({ page, open, tap, mark, id, text, count, cop
   assert.match(await text('#summary'), /^Line 3\n/);
 });
 
+test('PDF merges preserve the first match and the order of surviving blocks', async () => {
+  const { blocks } = await load('pdf.mjs');
+  const join = (...pieces) => {
+    const xml = pieces.map(([text, x, y]) =>
+      `<block xMin="${x}" yMin="${y}" xMax="${x + 10}" yMax="${y + 10}"><line ><word >${text}</word></line></block>`
+    );
+    return blocks(`<page width="100" height="100">${xml.join('')}</page>`).blocks;
+  };
+  // Both earlier pieces can take the new neighbor. The first wins.
+  assert.deepEqual(join(['first', 0, 0], ['also', 1, 0], ['second', 12, 6], ['third', 24, 2]), [
+    { text: 'first second third', box: [0, 0, 34, 16] },
+    { text: 'also', box: [1, 0, 11, 10] },
+  ]);
+  // Removing “right” shifts “left” back one place, where it can now take “tail”.
+  assert.deepEqual(join(['right', 12, 6], ['keep', 55, 30], ['left', 0, 2], ['tail', 24, 0]), [
+    { text: 'keep', box: [55, 30, 65, 40] },
+    { text: 'left right tail', box: [0, 0, 34, 16] },
+  ]);
+  // A previous merge can gain a neighbor too.
+  assert.deepEqual(join(['left', 0, 0], ['piece', 12, 0], ['mid', 24, 6], ['end', 36, 2]), [
+    { text: 'left piece mid end', box: [0, 0, 46, 16] },
+  ]);
+  // The number takes the first eligible piece, then loses its wider gap allowance.
+  assert.deepEqual(join(['1', 0, 0], ['far', 31, 0], ['near', 12, 0], ['last', 52, 0]), [
+    { text: '1 far', box: [0, 0, 41, 10] },
+    { text: 'near', box: [12, 0, 22, 10] },
+    { text: 'last', box: [52, 0, 62, 10] },
+  ]);
+});
+
 onBoth('a page of a PDF', async ({ page, phone, open, tap, id, text, drag, fits }) => {
   const { inspect, pdf } = await ready;
   await open(pdf.file);
