@@ -4,6 +4,16 @@ const { syncBuiltinESMExports } = require('node:module');
 
 const data = (name) => path.join(references, 'data', name);
 const write = (name, text) => (fs.writeFileSync(name, text), path.resolve(name));
+const max = Number.MAX_VALUE, min = Number.MIN_VALUE;
+const bounds = [
+  [[4e15, 0], [4e15 + 1, 1]],
+  [[0, -4e15], [1, -4e15 + 1]],
+  [[min, min], [2 * min, 2 * min]],
+  [[-max, -max], [max, max]],
+  [[max, -max], [max, -max]],
+  [[1, 1000000], [2, 1000004]],
+  [[-1e14, 1e14], [-1e14 + 1, 1e14 + 1]],
+];
 const ready = (async () => {
   const { build, inspect } = await load('core.mjs');
   const methods = {
@@ -22,6 +32,11 @@ const ready = (async () => {
     inspect,
     methods: await build({ pages: [methods] }),
     demand: await build({ pages: [{ kind: 'chart', title: 'Demand', file: data('demand.csv'), unit: 'MWh' }] }),
+    axes: await build({
+      pages: bounds.map((rows) => ({
+        kind: 'chart', title: 'Bounds', type: rows[0][0] === rows[1][0] ? 'point' : 'line', columns: ['x', 'y'], rows,
+      })),
+    }),
     change: await build({
       pages: [{ kind: 'chart', title: 'Change', columns: ['Name', 'Change'], rows: [['Search', -12], ['Export', 8]], unit: '%' }],
     }),
@@ -263,4 +278,61 @@ onBoth('values below zero', async ({ open, mark, text, page }) => {
   assert.equal(await text('#summary'), 'Search · −12%');
   const [down, up] = await page.locator('#data .column').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => [r.top, r.bottom]));
   assert.ok(Math.abs(down[0] - up[1]) < 2, 'Both bars start at zero');
+});
+
+onBoth('numeric axes keep close and extreme values in the plot', async ({ page, open, tap, id, drag, fits }) => {
+  const { axes, inspect } = await ready;
+  // Stop a regression before a stalled grid index can fill the browser's heap.
+  await page.addInitScript(() => {
+    const precision = Number.prototype.toPrecision;
+    let ticks = 0;
+    Number.prototype.toPrecision = function (digits) {
+      if (digits === 12 && ++ticks > 256) throw Error('Too many chart ticks');
+      return precision.call(this, digits);
+    };
+  });
+  await open(axes.file);
+  const plot = page.locator('.chartBody svg');
+  for (const [i, rows] of bounds.entries()) {
+    if (i) await tap('#next');
+    const [[a, c], [b, d]] = rows;
+    await fits();
+    const { dots, xs, ys } = await plot.evaluate((svg) => {
+      const dots = [...svg.querySelectorAll('.dot')].map((el) => [el.cx.baseVal.value, el.cy.baseVal.value]);
+      const axis = (anchor) => [...svg.querySelectorAll('text[text-anchor=' + anchor + ']')].map((el) => {
+        const { x, width } = el.getBBox();
+        return [el.textContent, x, x + width];
+      });
+      return { dots, xs: axis('middle'), ys: axis('end') };
+    });
+    const { width, height } = await plot.boundingBox();
+    assert.equal(dots.length, 2);
+    for (const [cx, cy] of dots) assert.ok(cx > 0 && cx < width && cy > 0 && cy < height, JSON.stringify(rows));
+    assert.ok(a === b ? dots[0][0] === dots[1][0] : dots[0][0] < dots[1][0]);
+    assert.ok(c === d ? dots[0][1] === dots[1][1] : dots[0][1] > dots[1][1]);
+    assert.ok(xs.length >= (a === b ? 1 : 2) && ys.length >= 2);
+    for (const labels of [xs, ys]) {
+      assert.equal(new Set(labels.map(([s]) => s)).size, labels.length);
+      for (const [, l, r] of labels) assert.ok(l >= -1 && r <= width + 1, JSON.stringify(labels));
+    }
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i - 1][2] < xs[i][1], JSON.stringify(xs));
+  }
+
+  // Select both endpoints and their range on the last chart, whose ticks used to coincide.
+  const prefix = axes.revision + '-' + bounds.length + '.';
+  await plot.press('ArrowRight');
+  assert.equal(await id(), prefix + 'B2');
+  await tap('.dot[data-code=B3]');
+  const second = await id();
+  assert.equal(second, prefix + 'B3');
+  assert.deepEqual(inspect(second).values, [[1e14 + 1]]);
+  await tap('.chartTop .plain');
+  assert.equal(await page.getAttribute('td button[aria-pressed=true]', 'data-code'), 'B3');
+  assert.equal(await id(), second);
+  await tap('#clear');
+  await tap('.chartTop .plain');
+  const { x, y, width } = await plot.boundingBox();
+  await drag({ x: x + 10, y: y + 60 }, { x: x + width - 10, y: y + 60 });
+  assert.equal(await id(), prefix + 'M1X1-X2');
+  assert.deepEqual(inspect(await id()).series[0].values, bounds.at(-1));
 });
