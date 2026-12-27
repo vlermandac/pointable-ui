@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { withBrowser } from './browser.mjs';
-import { build, inspect, publish } from './core.mjs';
+import { build, checkMarks, publish } from './core.mjs';
 
 // The two places a sheet is read: a reply on the desktop and the same reply on a phone, at T3's sizes.
 const views = [
@@ -71,15 +71,7 @@ export const check = (input, base) =>
           const found = await page.evaluate(tryPage, n, diff);
           for (const p of found.problems) problems.add(where + p);
           if (name === 'phone' && written(sheets[n]) && found.height > REPLY) tall.push('“' + title + '”');
-          for (const id of found.ids) {
-            if (tried.has(id)) continue;
-            tried.add(id);
-            try {
-              inspect(id, () => '');
-            } catch (e) {
-              problems.add(where + id + ' does not resolve: ' + e.message);
-            }
-          }
+          for (const problem of checkMarks(found.ids, tried)) problems.add(where + problem);
           if (i < PAGES) {
             const image = join(out, name + '-' + (i + 1) + '.jpg');
             writeFileSync(image, await page.screenshot({ x: 0, y: 0, width, height: Math.min(Math.max(found.height, 80), 2400) }, 'jpeg'));
