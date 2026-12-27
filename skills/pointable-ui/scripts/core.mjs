@@ -155,14 +155,18 @@ function claim(manifest, files) {
   }
 }
 
-function find(revision) {
+function find(revision, last) {
   check(/^M[0-9A-F]{5,}$/.test(revision), 'Expected a revision such as M3B72E');
   const dir = join(store(), revision),
     manifest = join(dir, 'manifest.json');
   check(existsSync(manifest), 'No sheet ' + revision + ' in ' + store() + '. If it was made on another machine, resolve it there.');
   const raw = readFileSync(manifest, 'utf8');
   check(hash(raw).toUpperCase().startsWith(revision.slice(1)), 'Snapshot changed: ' + dir);
-  return { dir, ...JSON.parse(raw) };
+  // A revision is only a digest prefix. Reuse a parse only for the exact same contents.
+  if (last?.raw === raw && last.dir === dir) return last.sheet;
+  const sheet = { dir, ...JSON.parse(raw) };
+  if (last) Object.assign(last, { dir, raw, sheet });
+  return sheet;
 }
 // Older archives name each copy after its page.
 const asset = (p, i) => p.asset ?? i + 1 + extname(p.file ?? '').toLowerCase();
@@ -292,13 +296,31 @@ export async function publish(revision, opened = open(revision)) {
 }
 
 // ---- Marks ----
-// `check` only wants to know whether an ID resolves, so it passes a `run` that does nothing.
+// Only share a parse among the marks from one browser evaluation. Skip external commands.
+export function checkMarks(ids, tried) {
+  const last = {}, problems = [];
+  for (const id of ids) {
+    if (tried.has(id)) continue;
+    tried.add(id);
+    try {
+      resolveMark(id, () => '', last);
+    } catch (e) {
+      problems.push(id + ' does not resolve: ' + e.message);
+    }
+  }
+  return problems;
+}
+
 export function inspect(id, run = runNow) {
+  return resolveMark(id, run);
+}
+
+function resolveMark(id, run, last) {
   const m = /^(M[A-F0-9]{5,})-([1-9]\d*)([.-])([A-Z0-9]+(?:-[A-Z0-9]+)?)$/.exec(id.trim().toUpperCase());
   check(m, 'Expected a mark such as M3B72E-1.2');
   const [mark, revision, n, sep, code] = m,
     i = Number(n) - 1;
-  const { dir, pages } = find(revision);
+  const { dir, pages } = find(revision, last);
   const p = pages[i];
   check(p, 'Page not found');
   if (p.kind !== 'image') check(sep === '.', 'Expected a dot before the last part');
