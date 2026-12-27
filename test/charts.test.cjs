@@ -1,5 +1,6 @@
 // Tables from files, and charts whose values keep the address of their cell.
 const { assert, fs, load, onBoth, path, references, test } = require('./sandbox.cjs');
+const { syncBuiltinESMExports } = require('node:module');
 
 const data = (name) => path.join(references, 'data', name);
 const write = (name, text) => (fs.writeFileSync(name, text), path.resolve(name));
@@ -40,6 +41,29 @@ test('reading a data file', async () => {
   for (const text of ['[null]', '[{"a":1},null]', '[["a"],{"a":1}]', '[1]', '{"a":1}'])
     assert.throws(() => json(text), /expected a JSON array of objects or rows/, text);
   assert.throws(() => json('[["a","b"],[3]]'), /row 2 has 1 fields, the header has 2/);
+});
+
+test('a table and a chart track an edit between their reads', async (t) => {
+  const { build, inspect } = await ready;
+  const file = write('changing.csv', '\uFEFFx,y\na,1\n');
+  const read = fs.readFileSync;
+  t.after(() => {
+    fs.readFileSync = read;
+    syncBuiltinESMExports();
+  });
+  let reads = 0;
+  fs.readFileSync = (name, ...args) => {
+    const data = read(name, ...args);
+    if (name === file && ++reads === 1) write(file, '\uFEFFx,y\na,2\n');
+    return data;
+  };
+  syncBuiltinESMExports();
+  const { revision } = await build({ pages: [{ kind: 'table', file }, { kind: 'chart', file }] });
+  assert.equal(reads, 2);
+  const table = inspect(revision + '-1.B2');
+  const chart = inspect(revision + '-2.B2');
+  assert.deepEqual([table.values, table.changed], [[[1]], true]);
+  assert.deepEqual([chart.values, chart.changed], [[[2]], undefined]);
 });
 
 // A number that would change on its way to the reader stays text.
