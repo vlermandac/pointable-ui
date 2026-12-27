@@ -3,6 +3,21 @@ const { assert, command, launch, load, references, test } = require('./sandbox.c
 const http = require('node:http');
 const { pathToFileURL } = require('node:url');
 
+test('the browser pipe keeps large replies and errors on the right page', async () => {
+  const { withBrowser } = await load('browser.mjs');
+  await withBrowser(async ({ open }) => {
+    await Promise.all([720, 358].map(async (width) => {
+      const page = await open({ width });
+      const result = await page.evaluate((n) => {
+        console.error('page', n);
+        return '🖼\0'.repeat(n * 100) + n;
+      }, width);
+      assert.equal(result, '🖼\0'.repeat(width * 100) + width);
+      assert.deepEqual(page.errors, ['page ' + width]);
+    }));
+  });
+});
+
 test('nothing reaches the network, except a page the user asks to capture', async (t) => {
   let requests = 0;
   const server = http.createServer((_, answer) => (requests++, answer.end('<h1>Outside</h1>')));
