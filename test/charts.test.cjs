@@ -9,7 +9,14 @@ const ready = (async () => {
     kind: 'chart', title: 'Methods', file: data('methods.csv'), x: 'Dataset', series: 'Method',
     measures: [{ label: 'Accuracy', y: 'Accuracy' }, { label: 'Time', y: 'Seconds', unit: 's' }],
   };
+  const sales = write('sales.csv', 'day,sales,rate\n20240115,1234567,0.8234567891\n20240116,7654321.256,0.00000000000123456789\n');
+  const years = Array.from({ length: 31 }, (_, i) => [1990 + i, 1000000 + i * 51234.5]);
+  const days = [20240130, 20240131, 20240201].map((day, i) => [day, i]);
   return {
+    sales: await build(sales),
+    table: await build({ kind: 'table', title: 'T', columns: ['a'], rows: [[1234567], [-0.123456789]] }),
+    population: await build({ kind: 'chart', title: 'People', columns: ['year', 'people'], rows: years, unit: 'people' }),
+    dates: await build({ kind: 'chart', title: 'Days', type: 'line', columns: ['day', 'n'], rows: days }),
     build,
     inspect,
     methods: await build({ pages: [methods] }),
@@ -58,18 +65,16 @@ test('values stay what the file says', async () => {
 });
 
 onBoth('numbers as people read them', async ({ page, open, mark, text, fits }) => {
-  const { build } = await ready;
-  const file = write('sales.csv', 'day,sales,rate\n20240115,1234567,0.8234567891\n20240116,7654321.256,0.00000000000123456789\n');
-  await open((await build(file)).file);
+  const { sales, table, population, dates } = await ready;
+  await open(sales.file);
   assert.deepEqual(await page.locator('td').allInnerTexts(), ['20240115', '1234567', '0.823457', '20240116', '7654321.26', '1.23457e-12']);
   await mark('C2');
   assert.match(await text('#summary'), /0\.8234567891$/);
   await fits();
   // Someone wrote these for a reader, so they get separators.
-  await open((await build({ kind: 'table', title: 'T', columns: ['a'], rows: [[1234567], [-0.123456789]] })).file);
+  await open(table.file);
   assert.deepEqual(await page.locator('td').allInnerTexts(), ['1,234,567', '−0.123457']);
-  const years = Array.from({ length: 31 }, (_, i) => [1990 + i, 1000000 + i * 51234.5]);
-  await open((await build({ kind: 'chart', title: 'People', columns: ['year', 'people'], rows: years, unit: 'people' })).file);
+  await open(population.file);
   await page.locator('#data svg text', { hasText: '2M' }).waitFor();
   const labels = await page.locator('#data svg text').allTextContents();
   assert.ok(['1990', '2010', '2020', '2M'].every((s) => labels.includes(s)) && !labels.includes('2K'), labels.join(' '));
@@ -77,8 +82,7 @@ onBoth('numbers as people read them', async ({ page, open, mark, text, fits }) =
   await page.locator('.chartBody svg').press('ArrowRight');
   assert.equal(await text('#summary'), '1991 · 1,051,234.5 people');
   // Days written as one number are as far apart as they are in the calendar.
-  const days = [20240130, 20240131, 20240201].map((day, i) => [day, i]);
-  await open((await build({ kind: 'chart', title: 'Days', type: 'line', columns: ['day', 'n'], rows: days })).file);
+  await open(dates.file);
   await page.locator('.dot').nth(2).waitFor();
   const [a, b, c] = await page.locator('.dot').evaluateAll((all) => all.map((el) => Number(el.getAttribute('cx'))));
   assert.ok(Math.abs(b - a - (c - b)) < 0.5, [a, b, c].join(' '));

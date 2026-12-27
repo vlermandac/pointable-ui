@@ -43,7 +43,11 @@ test('two PDFs and two web pages in one sheet', async () => {
 
 test('a long PDF', async () => {
   const { build, inspect } = await ready;
-  execFileSync('pdfunite', [...Array(41).fill(data('note.pdf')), 'long.pdf']);
+  // Only page 16 has text, so drawing the wrong page cannot produce a matching crop.
+  execFileSync('magick', ['-size', '60x90', 'xc:white', 'blank.pdf']);
+  const pages = Array(41).fill('blank.pdf');
+  pages[15] = data('note.pdf');
+  execFileSync('pdfunite', [...pages, 'long.pdf']);
   await assert.rejects(build('long.pdf'), /41 pages\. Set pages to a range of 40 or fewer/);
   const { revision, sheets } = await build({ file: 'long.pdf', pages: [3, 16] });
   assert.deepEqual(sheets.map((p) => p.title), Array.from({ length: 14 }, (_, i) => 'Page ' + (i + 3)));
