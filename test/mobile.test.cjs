@@ -3,6 +3,7 @@
 const { assert, fs, launch, path, references, sample, skill, test } = require('./sandbox.cjs');
 const { execFileSync } = require('node:child_process');
 const { describe } = require('node:test');
+const { setTimeout: delay } = require('node:timers/promises');
 const { agent, inChat } = require('./host.cjs');
 const BAR = 116; // The iPhone app's title bar, which covers the top of a page in full screen.
 
@@ -63,6 +64,19 @@ let browser;
 test.before(async () => (browser = await launch()));
 test.after(() => browser.close());
 
+// Node 24's t.waitFor can keep polling a closed page if its timer fires during an async assertion.
+async function eventually(check) {
+  const deadline = performance.now() + 8000;
+  for (;;) {
+    try {
+      return await check();
+    } catch (error) {
+      if (error.code !== 'ERR_ASSERTION' || performance.now() >= deadline) throw error;
+      await delay(50);
+    }
+  }
+}
+
 async function phone(t, spec, { platform = 'phone', over = true, ...device } = {}) {
   const server = agent();
   await server.wake();
@@ -81,9 +95,15 @@ async function phone(t, spec, { platform = 'phone', over = true, ...device } = {
   const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
   // A finger as it moves on glass, with an optional rest before moving.
   async function swipe([x, y], [u, v], rest = 0) {
-    await send('touchStart', { x, y });
-    await page.waitForTimeout(rest);
-    for (let i = 1; i <= 8; i++) await send('touchMove', { x: x + ((u - x) * i) / 8, y: y + ((v - y) * i) / 8 });
+    const move = (i) => send('touchMove', { x: x + ((u - x) * i) / 8, y: y + ((v - y) * i) / 8 });
+    const start = send('touchStart', { x, y });
+    // Queue the first movement immediately so a slow round trip cannot turn a swipe into a hold.
+    if (rest) {
+      await start;
+      await page.waitForTimeout(rest);
+      await move(1);
+    } else await Promise.all([start, move(1)]);
+    for (let i = 2; i <= 8; i++) await move(i);
     // Stop the finger before lifting it. Otherwise a tap can just stop the fling.
     await page.waitForTimeout(120);
     await send('touchEnd');
@@ -100,7 +120,7 @@ async function phone(t, spec, { platform = 'phone', over = true, ...device } = {
     await until((l) => l.modes.at(-1) === name);
     await frame.locator('html[data-mode="' + name + '"] #status:not(:empty)').waitFor({ state: 'attached' });
     // A new frame starts on the default page until the agent returns its saved state.
-    if (expected !== undefined) await t.waitFor(async () => assert.equal(await shown(), expected), { timeout: 8000 });
+    if (expected !== undefined) await eventually(async () => assert.equal(await shown(), expected));
   };
   return { page, server, sheet, frame, until, swipe, switcher, shown, mode, settled };
 }
@@ -147,7 +167,7 @@ for (const [name, spec] of Object.entries(kinds))
     const before = await top();
     for (const y of [640, 420]) await swipe([200, y], [200, y - 260]);
     assert.ok(await frame.locator('#bubble').isHidden(), 'A swipe marked something');
-    if (more > 60) await t.waitFor(async () => assert.ok((await top()) > before, 'A swipe did not scroll'));
+    if (more > 60) await eventually(async () => assert.ok((await top()) > before, 'A swipe did not scroll'));
 
     // The switcher stays in reach at the end of the page.
     await frame.locator('main').evaluate(async () => {
@@ -208,10 +228,10 @@ test('a note is written in full screen, never under the message box', async (t) 
   await page.locator('#close').tap();
   await settled('inline');
   // The note is still there, and changing it goes back to full screen.
-  await t.waitFor(async () => assert.equal(await frame.locator('#note').inputValue(), 'Fade this out'));
+  await eventually(async () => assert.equal(await frame.locator('#note').inputValue(), 'Fade this out'));
   await frame.locator('#note').tap();
   await settled('fullscreen');
-  await t.waitFor(async () => assert.equal(await frame.locator('#note').inputValue(), 'Fade this out'));
+  await eventually(async () => assert.equal(await frame.locator('#note').inputValue(), 'Fade this out'));
   await frame.locator('#send').tap();
   const { messages } = await until((l) => l.messages.length);
   assert.match(messages[0], /Fade this out$/);
