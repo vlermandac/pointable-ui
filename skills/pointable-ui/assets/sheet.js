@@ -1720,6 +1720,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       place();
     },
     // `check` walks the same pages a reader would.
+    switchView,
     go,
     sheets,
     select,
