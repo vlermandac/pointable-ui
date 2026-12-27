@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { archive, bundle, embed, inspect, load, open, page, publish, store } from './core.mjs';
+import { archive, bundleParts, embed, inspect, load, open, page, partsFor, publish, store } from './core.mjs';
 import { check } from './check.mjs';
 import { help } from './help.mjs';
 import { forAgent, kinds } from './kinds.mjs';
@@ -107,9 +107,15 @@ export function serve() {
     if (!list && !file) throw Error('Give a file, or pages.');
     return list ? { ...rest, pages: list } : file;
   }
-  function app(sheets) {
-    const { css, code } = bundle(sheets.flatMap((s) => s.sheets));
-    return page(css + '\n' + asset('app.css'), code + '\n' + asset('app.js') + '\nconnect(' + embed(sheets) + ');');
+  // Keep one empty viewer for the usual show → read sequence. No sheet data is cached here.
+  let viewer;
+  function app(parts) {
+    if (viewer && parts.length === viewer.parts.length && parts.every((part, i) => part === viewer.parts[i])) return viewer;
+    const { css, code } = bundleParts(parts);
+    const html = page(css + '\n' + asset('app.css'), code + '\n' + asset('app.js') + '\nconnect([/*sheets*/]);');
+    const [before, after] = html.split('/*sheets*/');
+    viewer = { parts, before, after, size: Buffer.byteLength(before) + Buffer.byteLength(after) };
+    return viewer;
   }
   const calls = {
     async show(args) {
@@ -121,7 +127,10 @@ export function serve() {
       const opened = await open(revision),
         { dir, ...sheet } = opened;
       const names = sheet.sheets.map((p) => p.title).join(', ');
-      const size = Buffer.byteLength(app([sheet]));
+      // Keep the escaped sheet we measure. A read can then combine it with others
+      // without serializing their contents again or retaining the original objects.
+      const parts = partsFor(sheet.sheets), data = embed(sheet);
+      const size = app(parts).size + Buffer.byteLength(data);
       if (!inApp() || size > LIMIT) {
         const why = size > LIMIT ? 'It is too large to show from here.' : 'This client does not show it by itself.';
         const { file } = await publish(revision, opened);
@@ -134,7 +143,7 @@ export function serve() {
         if (i < 50) await sleep(100);
         else unread = [];
       }
-      unread.push({ sheet, size, at: Date.now() });
+      unread.push({ revision, parts, data, size, at: Date.now() });
       return {
         content: [text(`Shown to the user as ${revision} (${names}). Inspect mark IDs in the user's next message.`)],
         // Each showing keeps its own marks, also when it repeats an earlier sheet.
@@ -191,10 +200,12 @@ export function serve() {
     for (const item of [...unread, ...read]) {
       if (size && size + item.size > LIMIT) continue;
       size += item.size;
-      sheets.set(item.sheet.revision, item.sheet);
+      sheets.set(item.revision, item);
     }
     if (unread.length) read.unshift(unread.shift());
-    return app([...sheets.values()]);
+    const selected = [...sheets.values()];
+    const { before, after } = app(selected.flatMap((s) => s.parts));
+    return before + selected.map((s) => s.data).join(',') + after;
   }
   const methods = {
     initialize({ protocolVersion, clientInfo }) {

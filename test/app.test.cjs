@@ -319,6 +319,43 @@ each('T3 can say no', ['desktop', 'iPhone app'], async (t, device) => {
 });
 
 const page = async (server) => (await server.rpc('resources/read', { uri: 'ui://marks/sheet' })).contents[0].text;
+test('queued sheets share viewer code and keep their escaped data', async (t) => {
+  const server = agent({ name: 'codex' });
+  t.after(server.sleep);
+  await server.wake();
+  const title = 'Café 🎶 </script> = $& /*sheets*/';
+  const chart = { kind: 'chart', title, columns: ['Name', 'Count'], rows: [['A', 2], ['B', 3]] };
+  const a = await server.show({ pages: [chart] });
+  assert.doesNotMatch(a.html, /function renderDiagram/);
+  const b = await server.show({ file: path.join(references, 'diagram.json') });
+  const c = await server.show({ revision: a.revision });
+  for (const html of [b.html, c.html, await page(server)]) {
+    assert.equal(html.match(/function renderChart\(/g).length, 1);
+    assert.equal(html.match(/function renderDiagram\(/g).length, 1);
+    assert.ok(!html.includes(title));
+    const data = /\nconnect\((\[.*\])\);/.exec(html)[1];
+    assert.ok(!/[<=]/.test(data));
+    const sheets = JSON.parse(data);
+    assert.deepEqual(sheets.map((s) => s.revision).sort(), [a.revision, b.revision].sort());
+    assert.equal(sheets.find((s) => s.revision === a.revision).sheets[0].title, title);
+  }
+});
+
+test('the app limit counts UTF-8 bytes after escaping, including the viewer', async (t) => {
+  const server = agent();
+  t.after(server.sleep);
+  await server.wake();
+  const spec = (n) => ({ pages: [{ kind: 'items', title: 'Size', items: [{ label: 'One', detail: '🎶<=é' + 'x'.repeat(n) }] }] });
+  const limit = Math.floor(4.8 * 1024 * 1024);
+  const room = limit - Buffer.byteLength((await server.show(spec(0))).html);
+  const exact = await server.show(spec(room));
+  assert.ok(exact.revision);
+  assert.equal(Buffer.byteLength(exact.html), limit);
+  const over = await server.call('show', spec(room + 1));
+  assert.equal(over.structuredContent, undefined);
+  assert.match(over.content[0].text, /too large to show/);
+});
+
 for (const order of ['in order', 'the other way around'])
   test('two quick calls each open their own sheet, read ' + order, async (t) => {
     const server = agent();

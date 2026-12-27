@@ -245,8 +245,11 @@ const parts = [
   { use: (p) => p.kind === 'explorer', code: [simulate, renderExplorer], css: ['explorer.css'] },
   { use: (p) => p.kind === 'guide', code: [guideFrame, renderGuide], css: ['guide.css'] },
 ];
-export function bundle(sheets) {
-  const used = parts.filter(({ use }) => sheets.some(use));
+export const partsFor = (sheets) => parts.filter(({ use }) => sheets.some(use));
+export const bundle = (sheets) => bundleParts(partsFor(sheets));
+export function bundleParts(requested) {
+  // Several sheets can share a viewer. Include each part once, in dependency order.
+  const used = parts.filter((part) => requested.includes(part));
   const pick = (key) => used.flatMap((part) => part[key] ?? []);
   return {
     css: ['sheet.css', ...pick('css')].map((file) => read('../assets/' + file)).join('\n'),
