@@ -34,11 +34,12 @@ jobs:
           pdflatex -halt-on-error -synctex=1 -output-directory="$RUNNER_TEMP" \
             skills/pointable-ui/references/data/note.tex
 
-      - name: Install Playwright's pinned Chromium
+      - name: Install Playwright's pinned Chrome Headless Shell
         run: |
           npm ci --ignore-scripts
-          node_modules/.bin/playwright-core install --no-shell chromium
-          chrome=$(node -p "require('playwright-core').chromium.executablePath()")
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/browsers"
+          node_modules/.bin/playwright-core install --only-shell chromium
+          chrome=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell)
           [[ -x "$chrome" && "$chrome" =~ ^/[a-zA-Z0-9_./-]+$ ]]
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
 
