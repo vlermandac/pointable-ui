@@ -162,17 +162,27 @@ export function chartSeries(page, measure = 0) {
   if (sorted) xs.sort((a, b) => (typeof a === 'number' ? a - b : String(a) < String(b) ? -1 : 1));
   const at = new Map(xs.map((v, i) => [text(v), i]));
   const series = [];
-  const groups = split == null ? null : [...new Set(rows.map((r) => text(r[split])))];
+  const groups = split == null ? null : new Map();
+  // A group's first row sets its order even if its numeric values come later.
+  if (groups)
+    rows.forEach((r, i) => {
+      const group = text(r[split]);
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(i);
+    });
   for (const column of y)
-    for (const group of groups ?? [null]) {
+    for (const [group, indices] of groups ?? [[null, null]]) {
       const points = [];
-      rows.forEach((r, i) => {
-        if ((group !== null && text(r[split]) !== group) || typeof r[column] !== 'number') return;
+      const add = (r, i) => {
+        if (typeof r[column] !== 'number') return;
         points.push({ x: at.get(text(r[x])), value: r[column], code: col(left + column) + (top + i), row: i });
-      });
+      };
+      if (indices) indices.forEach((i) => add(rows[i], i));
+      else rows.forEach(add);
+      if (!points.length) continue;
       const name = group === null ? columns[column] : y.length > 1 ? group + ' · ' + columns[column] : group;
       points.sort((a, b) => a.x - b.x);
-      if (points.length) series.push({ label: name, points });
+      series.push({ label: name, points });
     }
   return { xs, series };
 }
