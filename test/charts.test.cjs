@@ -153,6 +153,48 @@ onBoth('a line over time', async ({ page, phone, open, tap, id, text, drag, fits
   assert.equal(await id(), demand.revision + '-1.C3');
 });
 
+test('split points keep first-seen labels, column order and original cells', async () => {
+  const { chartSeries, inspectChart, prepareChart } = await load('data.mjs');
+  const page = prepareChart({
+    type: 'point', series: 'group', measures: [{ y: 'b' }, { label: 'Both', y: ['a', 'b'] }],
+  }, {
+    columns: ['x', 'group', 'a', 'b'], start: 'C7',
+    rows: [[3, null, null, 9], [2, 2, 5, null], [2, null, 6, null], [2, '—', 7, null], [1, { text: '2' }, 4, null]],
+  });
+  assert.deepEqual(chartSeries(page, 1), {
+    xs: [1, 2, 3],
+    series: [
+      { label: '— · a', points: [{ x: 1, value: 6, code: 'E9', row: 2 }, { x: 1, value: 7, code: 'E10', row: 3 }] },
+      { label: '2 · a', points: [{ x: 0, value: 4, code: 'E11', row: 4 }, { x: 1, value: 5, code: 'E8', row: 1 }] },
+      { label: '— · b', points: [{ x: 2, value: 9, code: 'F7', row: 0 }] },
+    ],
+  });
+  assert.deepEqual(inspectChart(page, 'M2S2').series, [{ label: '2 · a', values: [[1, 4], [2, 5]] }]);
+  assert.deepEqual(inspectChart(page, 'M2X2-X3').series, [
+    { label: '— · a', values: [[2, 6], [2, 7]] },
+    { label: '2 · a', values: [[2, 5]] },
+    { label: '— · b', values: [[3, 9]] },
+  ]);
+});
+
+test('sparse charts read each split label once and count only nonempty series', async () => {
+  const { chartSeries, prepareChart } = await load('data.mjs');
+  let reads = 0;
+  const rows = Array.from({ length: 100 }, (_, i) => {
+    const group = { get text() { reads++; return String(i); } };
+    return [i, group, i < 3 ? i : null, i === 99 ? i : null];
+  });
+  const table = { columns: ['x', 'group', 'a', 'b'], start: 'A2', rows };
+  const prepare = () => prepareChart({ type: 'line', series: 'group' }, table);
+  const page = prepare();
+  assert.equal(reads, rows.length);
+  const { xs, series } = chartSeries(page);
+  assert.equal(xs.length, 100);
+  assert.deepEqual(series.map((s) => s.label), ['0 · a', '1 · a', '2 · a', '99 · b']);
+  for (const row of rows) row[2] = 1;
+  assert.throws(prepare, { message: '101 series are too many to tell apart. Show 8 or fewer.' });
+});
+
 onBoth('values below zero', async ({ open, mark, text, page }) => {
   const { change } = await ready;
   await open(change.file);
