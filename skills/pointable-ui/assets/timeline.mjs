@@ -1,6 +1,6 @@
 // A strip of thumbnails under a video, over the shape of its sound. A drag chooses a range, a tap goes
 // to that moment and each edge can be moved by itself. The player shows the frame at the edge that moves.
-export function timeline(video, { film, wave }, { duration, frameTimes }, from, to) {
+export function timeline(video, { film, wave }, { duration, frameTimes }, from, to, wake) {
   const add = (parent, tag, name) => {
     const el = document.createElement(tag);
     if (name) el.className = name;
@@ -46,10 +46,15 @@ export function timeline(video, { film, wave }, { duration, frameTimes }, from, 
     after.style.left = b + '%';
     chosen.style.width = b - a + '%';
     chosen.hidden = whole();
+    seek();
   }
   const whole = () => ms(from) <= 0 && ms(to) >= duration;
   function seek() {
-    head.style.left = percent(video.currentTime * 1000) + '%';
+    const t = video.currentTime * 1000,
+      [a, b] = [ms(from), ms(to)];
+    // Within the range it runs between the two edges of the frame around it, not over them.
+    const inset = !whole() && t >= a - 1 && t <= b && b > a ? 1 - (2 * Math.max(0, t - a)) / (b - a) : 0;
+    head.style.left = `calc(${percent(t)}% + ${inset} * min(7px, ${percent(b - a) / 2 || 0}%))`;
   }
 
   // Seeks take a while. Only the newest one waits for the one under way.
@@ -59,6 +64,7 @@ export function timeline(video, { film, wave }, { duration, frameTimes }, from, 
     const next = wanted;
     wanted = null;
     video.currentTime = next;
+    seek();
   }
   // Inside a frame rather than on its border, where players may show the one before.
   function show(value, last) {
@@ -106,7 +112,8 @@ export function timeline(video, { film, wave }, { duration, frameTimes }, from, 
   };
   strip.onpointermove = (e) => {
     if (e.pointerId !== drag?.id) return;
-    drag.moved ||= Math.abs(e.clientX - drag.x) >= 4;
+    // A finger rolls a little as it taps.
+    drag.moved ||= Math.abs(e.clientX - drag.x) >= (e.pointerType === 'mouse' ? 4 : 10);
     if (drag.moved) move(e);
   };
   function restore() {
@@ -128,7 +135,10 @@ export function timeline(video, { film, wave }, { duration, frameTimes }, from, 
     const { left, width } = strip.getBoundingClientRect();
     const tapped = !drag.moved;
     restore();
-    if (tapped) show(Math.max(0, Math.min(duration, ((e.clientX - left) / width) * duration)));
+    if (tapped) {
+      show(Math.max(0, Math.min(duration, ((e.clientX - left) / width) * duration)));
+      wake();
+    }
   };
 
   // The buttons beside a time move that edge by one frame, and never past the other one.
@@ -143,6 +153,6 @@ export function timeline(video, { film, wave }, { duration, frameTimes }, from, 
   }
   video.after(strip);
   draw();
-  seek();
-  return { draw, seek, step: cuts && step };
+  // After playing a range, rest on its last picture.
+  return { draw, seek, step: cuts && step, rest: () => show(ms(to), true) };
 }

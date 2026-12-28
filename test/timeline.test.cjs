@@ -81,7 +81,17 @@ onBoth('a range chosen on the strip', async ({ page, phone, open, tap, id, drag,
   const clip = inspect(await id());
   assert.deepEqual([clip.startMs, clip.endMs], [from * 1000, to * 1000].map(Math.round));
   await tap('#listen');
-  await page.waitForFunction((t) => document.querySelector('video').paused && document.querySelector('video').currentTime >= t, to);
+  await page.waitForFunction(() => document.querySelector('#listen').textContent === 'Pause');
+  const inside = () =>
+    page.evaluate(() => {
+      const [line, box] = ['.strip > span', '.chosen'].map((s) => document.querySelector(s).getBoundingClientRect());
+      const edge = parseFloat(getComputedStyle(document.querySelector('.chosen')).borderLeftWidth);
+      return line.left >= box.left + edge - 0.5 && line.right <= box.right - edge + 0.5;
+    });
+  assert.ok(await inside(), 'The line starts outside the range');
+  await page.waitForFunction(() => document.querySelector('video').paused);
+  await shows(to - 0.035);
+  assert.ok(await inside(), 'The line ends outside the range');
   assert.equal(await id(), clip.id);
   // A new choice lets the old mark go.
   await drag(spot(0.4), spot(0.9));
@@ -166,7 +176,54 @@ onBoth('the line follows the clip as it plays', async ({ page, open, tap }) => {
   assert.ok(places > 12, places + ' places in ' + frames + ' frames');
   await page.waitForFunction(() => document.querySelector('video').paused);
   const end = await page.evaluate(() => document.querySelector('video').currentTime);
-  assert.ok(end >= 1.5 && end < 1.65, 'Stopped at ' + end);
+  assert.ok(end > 1.46 && end < 1.5, 'Stopped at ' + end);
+});
+
+onBoth('a clip that loads nothing until it plays', async ({ page, open, tap }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'preload', { set() { this.setAttribute('preload', 'none'); } });
+  });
+  await open((await ready).file);
+  const state = () => page.evaluate(() => { const v = document.querySelector('video'); return [v.readyState, v.paused, v.muted]; });
+  const taken = (n) => page.waitForFunction((n) => document.querySelector('#id').value.endsWith('.F' + n), n);
+  assert.deepEqual(await state(), [0, true, false]);
+  assert.ok(await page.isEnabled('#captureFrame'));
+  await tap('#captureFrame');
+  await taken(1);
+  assert.deepEqual((await state()).slice(1), [true, false]);
+
+  await open((await ready).file);
+  assert.equal((await state())[0], 0);
+  await tap(page.locator('.strip'));
+  await page.waitForFunction(() => { const v = document.querySelector('video'); return v.readyState >= 2 && v.paused && !v.seeking && Math.abs(v.currentTime - 2.005) < 0.02; });
+  assert.deepEqual([await page.inputValue('#from'), await page.inputValue('#to')], ['0', '4']);
+  await tap('#captureFrame');
+  await taken(51);
+});
+
+onBoth('a tap with a little movement', async ({ page, phone, open }) => {
+  await open((await ready).file);
+  await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
+  await page.fill('#from', '1');
+  await page.fill('#to', '1.6');
+  const move = phone ? 8 : 2;
+  const [line, spot] = await page.evaluate(async ([move, pointerType]) => {
+    const strip = document.querySelector('.strip');
+    strip.setPointerCapture = () => {};
+    const { left, width, top } = strip.getBoundingClientRect();
+    const x = left + width * 0.75;
+    const send = (type, clientX) => strip.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType, isPrimary: true, button: 0, clientX, clientY: top + 20, bubbles: true }));
+    send('pointerdown', x - move);
+    send('pointermove', x);
+    send('pointerup', x);
+    // The line does not wait for the picture. Mark frame can be tapped at once too.
+    const line = document.querySelector('.strip > span').getBoundingClientRect();
+    document.querySelector('#captureFrame').click();
+    return [line.left + line.width / 2, x];
+  }, [move, phone ? 'touch' : 'mouse']);
+  assert.ok(Math.abs(line - spot) < 5, line + ' is not ' + spot);
+  assert.deepEqual([await page.inputValue('#from'), await page.inputValue('#to')], ['1', '1.6']);
+  await page.waitForFunction(() => /\.F7[56]$/.test(document.querySelector('#id').value));
 });
 
 onBoth('a clip the player cannot read', async ({ page, open }) => {
