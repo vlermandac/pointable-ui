@@ -326,7 +326,7 @@ main.clip #dock:has(~ #bubble:not([hidden])) {
   min-height: 0;
   margin-top: 0;
 }
-main.clip #kept {
+main.clip #kept:not([hidden]) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -367,22 +367,38 @@ main.clip #list button[aria-pressed='true'] {
 main.clip #summary {
   font-variant-numeric: tabular-nums;
 }
-html:not([data-mode='fullscreen']) main.clip #bubble {
+/* The note has its own place under the clip, also in full screen, so it covers nothing. */
+main.clip #bubble {
+  display: block;
   position: static;
   width: auto;
   margin-top: 10px;
+  padding: 6px 8px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
   box-shadow: none;
+}
+main.clip #bubble:has(#note:focus) {
+  border-color: var(--ring);
+}
+main.clip #dock {
+  position: static;
+  visibility: visible;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+/* The note already has a button that sends them all. */
+main.clip #dock:has(~ #bubble:not([hidden])) #sendList {
+  display: none;
+}
+/* Writing a note on a phone, with the keyboard open. */
+main.noting > :not(#media, #bubble),
+main.noting .editor {
+  display: none;
 }
 @media (max-width: 575px) {
   html:not([data-mode='fullscreen']) #screen {
     --tall: 300px;
-  }
-}
-@media (min-width: 576px) {
-  [data-mode='fullscreen'] main.clip #bubble {
-    position: static;
-    width: auto;
-    margin-top: 10px;
-    box-shadow: none;
   }
 }

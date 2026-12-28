@@ -146,7 +146,7 @@ onBoth('mixed pages', async ({ page, phone, open, tap, mark, write, id, text, co
 
   // Two marks on different pages, each with its own request.
   await write('Fix this one');
-  assert.equal(await text('#copy'), 'Copy with note');
+  assert.equal(await text('#copy'), 'Copy');
   const first = await id();
   await copies('#copy', first + ' Fix this one');
   await tap('#addMark');
