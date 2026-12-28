@@ -1531,19 +1531,51 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       if (mark?.frame != null) frames.seek(mark.frame, mark);
     }
     $('error').textContent = '';
+    // iOS can drop a clip it had loaded, as after a while in the background. Load it again where it was.
+    const mine = player;
+    let loaded = false,
+      at = 0,
+      retried = -Infinity;
+    function reload() {
+      if (player !== mine || !mine.error) return;
+      $('error').textContent = '';
+      retried = performance.now();
+      mine.src = page.src;
+    }
+    player.onloadeddata = () => {
+      loaded = true;
+    };
+    player.onloadedmetadata = () => {
+      if (at) mine.currentTime = at;
+    };
     player.onerror = () => {
-      $('error').textContent = 'Unsupported media format.';
+      mine.pause();
+      label();
+      if (!loaded) $('error').textContent = 'Unsupported media format.';
+      else if (document.hidden) document.addEventListener('visibilitychange', reload, { once: true });
+      else if (performance.now() - retried > 5000) reload();
+      else $('error').textContent = 'The player stopped. Tap Play range to try again.';
     };
     const wave = page.strip
       ? timeline(player, page.strip, page, $('from'), $('to'))
       : page.wave && waveform(player, page.wave, $('from'), $('to'));
-    player.ontimeupdate = () => {
+    player.ontimeupdate = player.onseeking = () => {
+      if (player !== mine) return;
       wave?.seek();
-      if (stopAt != null && player.currentTime >= stopAt) {
+      if (player.readyState && !player.error) at = player.currentTime;
+      if (stopAt != null && !player.seeking && player.currentTime >= stopAt) {
         player.pause();
         stopAt = null;
       }
     };
+    // Players report their time a few times a second at best. While it plays, follow it on every frame.
+    let following;
+    function follow() {
+      cancelAnimationFrame(following);
+      if (player !== mine || mine.paused) return;
+      following = requestAnimationFrame(follow);
+      mine.ontimeupdate();
+    }
     $('from').value = (mark?.a ?? 0) / 1000;
     $('to').value = (mark?.b ?? page.duration) / 1000;
     for (const [button, key] of [
@@ -1569,13 +1601,22 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     }
     wave?.draw();
     const label = () => ($('listen').textContent = !player || player.paused ? 'Play range' : 'Pause');
-    player.onplay = player.onpause = label;
+    player.onpause = label;
+    player.onplay = () => {
+      label();
+      follow();
+    };
     label();
     $('listen').onclick = async () => {
       if (!player.paused) return player.pause();
       const clip = interval();
       if (!clip) return;
-      const [a, b, now] = [clip.a / 1000, clip.b / 1000, player.currentTime];
+      const [a, b] = [clip.a / 1000, clip.b / 1000];
+      if (player.error) {
+        at = a;
+        reload();
+      }
+      const now = player.currentTime;
       // After a pause it goes on from there.
       if (stopAt !== b || now < a || now >= b) player.currentTime = a;
       stopAt = b;
@@ -1659,7 +1700,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     if (player) {
       player.pause();
       player.hidden = true;
-      player.onerror = player.ontimeupdate = player.onplay = player.onpause = player.onseeked = null;
+      player.onerror = player.onloadeddata = player.onloadedmetadata = player.ontimeupdate = player.onplay = player.onpause = player.onseeking = player.onseeked = null;
       media.querySelector('.wave, .strip')?.remove();
       player.removeAttribute('src');
       player.load();
