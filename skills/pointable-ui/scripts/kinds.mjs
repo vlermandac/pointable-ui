@@ -155,6 +155,7 @@ function notebookResult({ page, ...mark }) {
 }
 
 function interval(page, code) {
+  check(code.split('-').length === 2, 'Invalid interval');
   const [a, b] = code.split('-').map((v) => parseInt(v, 36));
   check(a >= 0 && b > a && b <= page.duration, 'Invalid interval');
   return { startMs: a, endMs: b, interval: [a, b].map(time).join(' – ') };
@@ -330,7 +331,7 @@ export const kinds = {
   audio: {
     prepare: (p, context) => clip(p, 'audio', context),
     async view(page, { src, wave }) {
-      const [sound, shape] = await Promise.all([src(page), wave(page)]);
+      const [sound, shape] = await Promise.all([src(page), wave(page, 120)]);
       return { ...page, src: sound, wave: shape };
     },
     inspect: (page, { code }) => interval(page, code),
@@ -338,15 +339,18 @@ export const kinds = {
   video: {
     prepare: (p, context) => clip(p, 'video', context),
     async view(page, { src, film, wave }) {
-      const [clip, pictures, shape] = await Promise.all([src(page), film(page), wave(page)]);
+      const [clip, pictures, shape] = await Promise.all([src(page), film(page), wave(page, 1200)]);
       // A silent track has no shape to show.
       const heard = shape?.peaks.some(Boolean) ? shape : undefined;
-      return { ...page, src: clip, strip: pictures && { film: pictures, wave: heard } };
+      return { ...page, src: clip, strip: { film: pictures ?? [], wave: heard } };
     },
     inspect(page, mark) {
-      if (mark.code.includes('-')) return interval(page, mark.code);
-      const { rect, frame } = inspectFrame(mark, page);
-      return { frame, ...(rect && crop(mark, frame.file, rect, frame.width, frame.height)) };
+      // An area can belong to a range: F<frame>R<area>-<start>-<end>.
+      const [, shot, range] = /^(?:(F[1-9]\d*(?:R[A-Z0-9]{6})?)(?:-(?=.*-)|$))?(.*)$/.exec(mark.code);
+      const span = range && interval(page, range);
+      if (!shot) return span;
+      const { rect, frame } = inspectFrame({ ...mark, code: shot }, page);
+      return { ...span, frame, ...(rect && crop(mark, frame.file, rect, frame.width, frame.height)) };
     },
   },
   explorer: {

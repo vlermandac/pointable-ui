@@ -34,7 +34,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     player,
     anchor,
     stopAt,
-    frames,
+    clip, // The video page
     plotToken = null,
     // What the current page adds: evidence and an extra action for a mark, and settings to restore.
     hooks = {};
@@ -218,6 +218,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       );
     }
     hooks.mark?.(mark);
+    clip?.mark(mark);
     listMarks();
     // What to do next is worth its space once.
     if (!mark) say(hint());
@@ -225,6 +226,17 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     if (mark) guided = true;
     openBubble();
     share();
+  }
+  // A mark that is adjusted has another ID, and keeps its note and its place in the list.
+  function change(mark) {
+    const before = field.value,
+      id = idOf(current, mark);
+    if (kept.has(before) && id !== before) {
+      const entries = [...kept].filter(([k]) => k !== id);
+      kept.clear();
+      for (const [k, entry] of entries) k === before ? kept.set(id, { ...entry, mark }) : kept.set(k, entry);
+    }
+    select(mark);
   }
   let guided = false;
   function nextStep() {
@@ -292,12 +304,13 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       note.style.height = '';
       if (text) note.style.height = note.scrollHeight + 2 + 'px';
     }
-    // In a reply on a phone, the chat field is right there and space is short.
-    note.hidden = phone() && !full() && !text && !writing;
+    // In a reply on a phone, the chat field is right there and space is short. Under a clip it has its own place.
+    note.hidden = phone() && !full() && !text && !writing && (!clip || (covered() && asleep));
     note.readOnly = covered();
     $('addNote').hidden = !note.hidden || (covered() && asleep);
     $('send').hidden = !host || !text;
     $('copy').textContent = text ? 'Copy with note' : 'Copy ID';
+    $('addMark').textContent = clip && text ? 'Add and mark another' : 'Mark another';
   }
   note.onclick = () => covered() && writeInFull();
   async function writeInFull() {
@@ -330,6 +343,8 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     above; // Decided once per selection, so the bubble does not jump while a note grows
   function place() {
     if (bubble.hidden || main.classList.contains('folded')) return;
+    // Under a clip the note has its own place, so nothing covers the strip.
+    if (clip && !(phone() && full())) return void (bubble.style.left = bubble.style.top = bubble.style.width = '');
     main.style.minHeight = $('kept').style.marginTop = '';
     const frame = main.getBoundingClientRect();
     const anchors = main.querySelectorAll('[data-anchor]');
@@ -447,6 +462,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
   function listMarks() {
     // One mark is already in its bubble. The list starts with the second.
     const alone = !kept.size || (kept.size === 1 && kept.has(field.value));
+    clip?.list();
     $('kept').hidden = alone;
     $('list').replaceChildren();
     for (const el of main.querySelectorAll('[data-pin]')) el.removeAttribute('data-pin');
@@ -459,8 +475,12 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       open.value = id;
       add(open, 'b', i + 1);
       add(open, 'span', describe(index, mark));
+      if (clip) {
+        open.setAttribute('aria-label', i + 1 + ' · ' + describe(index, mark) + (text ? ' · ' + text : ''));
+        open.setAttribute('aria-pressed', id === field.value);
+      }
       if (text) add(open, 'q', text);
-      open.onclick = () => go(index, mark, !!mark.diff);
+      open.onclick = () => (clip && index === current ? clip.pick(mark) : go(index, mark, !!mark.diff));
       remove.setAttribute('aria-label', 'Remove mark ' + (i + 1));
       remove.onclick = () => {
         kept.delete(id);
@@ -468,11 +488,11 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
         listMarks();
         share();
       };
-      if (index !== current || !!mark.diff !== showingDiff) return;
+      if (clip || index !== current || !!mark.diff !== showingDiff) return;
       if (!mark.rect) {
         const target = [...targets()].find((b) => '.' + b.dataset.code === mark.code || mark.code.startsWith('.' + b.dataset.code + '-'));
         if (target && !(target instanceof SVGElement)) target.dataset.pin = i + 1;
-      } else if (mark.plot == plotToken && mark.frame == frames?.index) {
+      } else if (mark.plot == plotToken) {
         const pin = add(stage, 'div.pinned');
         pin.dataset.pin = i + 1;
         put(pin, mark.rect);
@@ -750,7 +770,6 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
   const zoneLabel = (i) => page.labels?.[i] || 'Area ' + (i + 1);
   const selectZone = (i) => select({ code: '.' + (i + 1), summary: zoneLabel(i) });
   function show(rect) {
-    if (frames?.index != null) return frames.mark(rect);
     const zone = plotToken ? -1 : page.zones.indexOf(rect);
     if (zone >= 0) {
       if (!drag) return selectZone(zone);
@@ -771,7 +790,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       [u, v] = point(e);
     const r = stage.getBoundingClientRect();
     const tap = Math.hypot((x - u) * r.width, (y - v) * r.height) < 6;
-    if (tap && !plotToken && frames?.index == null) {
+    if (tap && !plotToken) {
       const size = ([a, b, c, d]) => (c - a) * (d - b);
       const hit = page.zones
         ?.filter(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)
@@ -785,9 +804,9 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       b = clamp((y + v - h) / 2, 1 - h);
     return [a, b, a + w, b + h];
   }
-  // On a touch screen a swipe scrolls, so a crop starts by holding still. A plot or a frame was opened
+  // On a touch screen a swipe scrolls, so a crop starts by holding still. A plot was opened
   // to be cropped: there every drag does, except a vertical one in a reply, which scrolls the chat.
-  const holds = (e) => e.pointerType === 'touch' && !plotToken && frames?.index == null;
+  const holds = (e) => e.pointerType === 'touch' && !plotToken;
   stage.addEventListener(
     'touchmove',
     (e) => {
@@ -1510,44 +1529,12 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     player = media.querySelector(page.kind);
     // iOS draws its own audio player without its buttons there. The wave and “Play range” do the same.
     player.hidden = !!host?.reopens && !!page.wave;
-    // Safari may load no picture until a clip plays. After a tap it can play for an instant, in silence.
     const mine = player;
-    let waking = false;
-    async function wake() {
-      if (mine.error) return reload();
-      if (waking || mine.seeking || mine.readyState >= 2 || !mine.paused) return;
-      const { currentTime, muted } = mine;
-      waking = true;
-      mine.muted = true;
-      await mine.play().catch(() => {});
-      mine.muted = muted;
-      if (waking && player === mine) {
-        mine.pause();
-        mine.currentTime = currentTime;
-      }
-      waking = false;
-    }
-    if (page.frameTimes) player.preload = 'auto';
+    $('screen').hidden = page.kind !== 'video';
+    for (const el of media.querySelectorAll('.times, .actions')) el.hidden = page.kind === 'video';
+    // A picture of the clip is on the page, so load enough to show it.
+    if (page.kind === 'video') player.preload = 'auto';
     player.src = page.src;
-    $('captureFrame').hidden = !page.frameTimes;
-    if (page.frameTimes) {
-      frames = videoFrames({
-        video: player,
-        page,
-        stage,
-        $,
-        select,
-        encode,
-        decode,
-        time,
-        fit,
-        stopClip: () => {
-          stopAt = null;
-        },
-        wake,
-      });
-      if (mark?.frame != null) frames.seek(mark.frame, mark);
-    }
     $('error').textContent = '';
     // iOS can drop a clip it had loaded, as after a while in the background. Load it again where it was.
     let loaded = false,
@@ -1567,22 +1554,27 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     };
     player.onerror = () => {
       mine.pause();
-      label();
+      label?.();
       if (!loaded) $('error').textContent = 'Unsupported media format.';
       else if (document.hidden) document.addEventListener('visibilitychange', reload, { once: true });
       else if (performance.now() - retried > 5000) reload();
-      else $('error').textContent = 'The player stopped. Tap Play range to try again.';
+      else $('error').textContent = 'The player stopped. Tap play to try again.';
     };
-    const wave = page.strip
-      ? timeline(player, page.strip, page, $('from'), $('to'), wake)
-      : page.wave && waveform(player, page.wave, $('from'), $('to'));
+    let label;
+    if (page.kind === 'video') {
+      selection = null; // Of the page before
+      const marks = () => [...kept.values()].map(({ index, mark }, i) => ({ index, mark, n: i + 1 })).filter(({ index }) => index === current);
+      clip = renderClip({ video: player, page, screen: $('screen'), add, select, change, marks, getMark: () => selection, encode, decode, time, reload });
+      if (mark) clip.show(mark);
+      return { hint: clip.hint };
+    }
+    const wave = page.wave && waveform(player, page.wave, $('from'), $('to'));
     player.ontimeupdate = player.onseeking = () => {
       if (player !== mine) return;
       if (player.readyState && !player.error) at = player.currentTime;
       if (stopAt != null && !player.seeking && player.currentTime >= stopAt) {
         player.pause();
         stopAt = null;
-        wave?.rest?.();
       }
       wave?.seek();
     };
@@ -1612,13 +1604,9 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
         $(key).value = Math.min(page.duration, Math.round(player.currentTime * 1000)) / 1000;
         $(key).oninput();
       };
-      for (const [name, way] of [['Prev', -1], ['Next', 1]]) {
-        $(key + name).hidden = !wave?.step;
-        $(key + name).onclick = () => wave.step($(key), way);
-      }
     }
     wave?.draw();
-    const label = () => ($('listen').textContent = !player || player.paused ? 'Play range' : 'Pause');
+    label = () => ($('listen').textContent = !player || player.paused ? 'Play range' : 'Pause');
     player.onpause = label;
     player.onplay = () => {
       label();
@@ -1626,8 +1614,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     };
     label();
     $('listen').onclick = async () => {
-      if (!player.paused && !waking) return player.pause();
-      waking = false;
+      if (!player.paused) return player.pause();
       const clip = interval();
       if (!clip) return;
       const [a, b] = [clip.a / 1000, clip.b / 1000];
@@ -1649,6 +1636,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       const clip = interval();
       if (clip) select(clip);
     };
+    return {};
   }
 
   // ---- Opening a page ----
@@ -1698,17 +1686,14 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       choices: 'Tap the one you prefer.',
       notebook: page.document ? 'Tap a line or paragraph.' : 'Tap a cell, line or output.',
       audio: 'Drag across the wave or set the start and end, then mark the range.',
-      video:
-        (page.strip ? 'Drag across the strip to choose a range, then mark it' : 'Set the start and end, then mark the range') +
-        (page.frameTimes ? ', or mark a frame to crop it.' : '.'),
     }[page.kind];
   }
   function go(i, mark, diff = !!mark?.diff) {
     const openToken = plotToken;
     if (current != null) savePage(openToken);
     leavePlot();
-    frames?.dispose();
-    frames = null;
+    clip?.dispose();
+    clip = null;
     hooks = {};
     showingDiff = diff;
     if (i >= firstVariant) variant = i;
@@ -1719,8 +1704,8 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     if (player) {
       player.pause();
       player.hidden = true;
-      player.onerror = player.onloadeddata = player.onloadedmetadata = player.ontimeupdate = player.onplay = player.onpause = player.onseeking = player.onseeked = null;
-      media.querySelector('.wave, .strip')?.remove();
+      player.onerror = player.onloadeddata = player.onloadedmetadata = player.ontimeupdate = player.onplay = player.onpause = player.onseeking = null;
+      media.querySelector('.wave')?.remove();
       player.removeAttribute('src');
       player.load();
       player = null;
@@ -1749,6 +1734,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     const isImage = page.kind === 'image';
     stage.hidden = photo.hidden = !isImage;
     media.hidden = !page.duration;
+    main.classList.toggle('clip', page.kind === 'video');
     data.hidden = isImage || !!page.duration;
     data.replaceChildren();
     data.scrollTop = 0;
@@ -1779,12 +1765,12 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       refit = null;
       if (page.selection === 'elements' || page.shown) stage.style.maxWidth = (page.shown ?? page.width) + 'px';
       else fit(page.width, page.height, phone() ? 520 : 720);
-    } else if (page.duration) playback(mark);
+    } else if (page.duration) hooks = playback(mark ?? undefined);
     else hooks = (draw ?? items)() ?? {};
     if (previous?.toggles) restoreNotebook(previous);
     const reopen = previous ? previous.openToken : mark?.plot;
     if (reopen) openPlot(reopen);
-    select(mark?.frame != null ? null : mark);
+    select(mark);
     if (reopen) plotTop = previous?.top ?? 0;
     else if (previous) {
       scroller().scrollTop = previous.top;

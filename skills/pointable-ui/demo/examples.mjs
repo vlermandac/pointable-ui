@@ -129,5 +129,5 @@ export const examples = [
   ['Figure', 'Drag B. Mark a point, a line or a whole step.', 'Why is this offset negative?', figure],
   ['Versions', 'See what changed, then move the threshold.', 'Keep this line as it was.', 'threshold/review.json'],
   ['Sound', 'Drag across the wave, listen, then mark the range.', 'Fade out here.', { kind: 'audio', title: 'Twelve chimes', file: 'chimes.mp3' }, samples],
-  ['Video', '“Mark frame” stops on a frame. Then drag over part of it.', 'Make the planet smaller from here on.', { kind: 'video', title: 'Planetary transit', file: 'transit.mp4' }, samples],
+  ['Video', 'Drag on the picture to mark part of it, or on the strip to mark a stretch.', 'Make the planet smaller from here on.', { kind: 'video', title: 'Planetary transit', file: 'transit.mp4' }, samples],
 ].map(([label, tip, ask, spec, base = fileURLToPath(docs)]) => ({ label, tip, ask, spec, base }));

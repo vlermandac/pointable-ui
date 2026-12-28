@@ -98,25 +98,33 @@ onBoth('mixed pages', async ({ page, phone, open, tap, mark, write, id, text, co
   await tap('#clear');
   assert.equal(await id(), '');
 
-  for (const kind of ['audio', 'video']) {
-    await tap('#next');
-    await fits();
-    await page.waitForFunction((k) => document.querySelector(k).readyState >= 1, kind);
-    assert.equal(await count('.wave'), kind === 'audio' ? 1 : 0);
-    await page.fill('#from', '1.75');
-    await page.fill('#to', '1');
-    await tap('#mark');
-    assert.equal(await id(), '');
-    await page.fill('#from', '0.125');
-    await tap('#mark');
-    const clip = inspect(await id());
-    assert.deepEqual([clip.startMs, clip.endMs], [125, 1000]);
-    await tap('#listen');
-    await page.waitForFunction((k) => document.querySelector(k).currentTime > 0.2, kind);
-    await page.waitForFunction((k) => document.querySelector(k).paused, kind);
-    assert.equal(await id(), clip.id);
-    await copies();
-  }
+  await tap('#next');
+  await fits();
+  await page.waitForFunction(() => document.querySelector('audio').readyState >= 1);
+  assert.equal(await count('.wave'), 1);
+  await page.fill('#from', '1.75');
+  await page.fill('#to', '1');
+  await tap('#mark');
+  assert.equal(await id(), '');
+  await page.fill('#from', '0.125');
+  await tap('#mark');
+  const clip = inspect(await id());
+  assert.deepEqual([clip.startMs, clip.endMs], [125, 1000]);
+  await tap('#listen');
+  await page.waitForFunction(() => document.querySelector('audio').currentTime > 0.2);
+  await page.waitForFunction(() => document.querySelector('audio').paused);
+  assert.equal(await id(), clip.id);
+  await copies();
+
+  // The video has its own editor. The fields of the sound are not on its page.
+  await tap('#next');
+  await fits();
+  assert.equal(await count('.wave'), 0);
+  assert.ok(await page.isHidden('#from'));
+  assert.ok(await page.isHidden('#mark'));
+  await tap('.shot');
+  assert.equal(inspect(await id()).frame.number, 1);
+  await copies();
 
   await tap('#next');
   assert.deepEqual(await page.locator('#data h2').allInnerTexts(), ['Open', 'Done']);

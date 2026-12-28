@@ -21,7 +21,7 @@ const marks = {
   Figure: ['#data [data-code^=D1]', (m) => m.guide],
   Versions: ['.diffLine[data-side="1"]', (m) => m.role === 'revised' && m.parameter.value === 0.5],
   Sound: ['#mark', (m) => m.endMs > 12000],
-  Video: ['#captureFrame:enabled', (m) => m.frame.number === 1],
+  Video: ['.shot', (m) => m.frame.number === 1],
 };
 
 onBoth('every example', async ({ page, open, tap, id, copies, fits, count }) => {

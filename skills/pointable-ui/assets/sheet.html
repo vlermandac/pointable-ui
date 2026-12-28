@@ -53,17 +53,6 @@
     <div id="plotTools" hidden>
       <strong id="plotName"></strong><button id="exitPlot">Back to cells</button>
     </div>
-    <div id="frameMessage" role="status"></div>
-    <div id="frameTools" hidden>
-      <div>
-        <button id="prevFrame" aria-label="Previous frame">←</button>
-        <output id="frameNumber"></output>
-        <button id="nextFrame" aria-label="Next frame">→</button>
-      </div>
-      <div>
-        <button id="wholeFrame">Full frame</button><button id="exitFrame">Back to video</button>
-      </div>
-    </div>
     <div
       id="stage"
       tabindex="0"
@@ -77,24 +66,15 @@
     <section id="linked" aria-label="Linked views" hidden></section>
     <div id="media" hidden>
       <audio controls preload="metadata" hidden></audio>
-      <video controls playsinline preload="metadata" hidden></video>
-      <button id="captureFrame" hidden>Mark frame</button>
+      <div id="screen" hidden><video playsinline preload="metadata" hidden></video></div>
       <div class="times">
         <div>
           <label for="from">Start (s)</label><button id="in" aria-label="Start at the current time">Current time</button>
-          <div class="edge">
-            <button id="fromPrev" aria-label="Start one frame earlier" hidden>‹</button>
-            <input type="number" min="0" step="0.001" id="from" />
-            <button id="fromNext" aria-label="Start one frame later" hidden>›</button>
-          </div>
+          <input type="number" min="0" step="0.001" id="from" />
         </div>
         <div>
           <label for="to">End (s)</label><button id="out" aria-label="End at the current time">Current time</button>
-          <div class="edge">
-            <button id="toPrev" aria-label="End one frame earlier" hidden>‹</button>
-            <input type="number" min="0" step="0.001" id="to" />
-            <button id="toNext" aria-label="End one frame later" hidden>›</button>
-          </div>
+          <input type="number" min="0" step="0.001" id="to" />
         </div>
       </div>
       <div class="actions">
