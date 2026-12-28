@@ -337,7 +337,12 @@ export const kinds = {
   },
   video: {
     prepare: (p, context) => clip(p, 'video', context),
-    view: async (page, { src }) => ({ ...page, src: await src(page) }),
+    async view(page, { src, film, wave }) {
+      const [clip, pictures, shape] = await Promise.all([src(page), film(page), wave(page)]);
+      // A silent track has no shape to show.
+      const heard = shape?.peaks.some(Boolean) ? shape : undefined;
+      return { ...page, src: clip, strip: pictures && { film: pictures, wave: heard } };
+    },
     inspect(page, mark) {
       if (mark.code.includes('-')) return interval(page, mark.code);
       const { rect, frame } = inspectFrame(mark, page);
