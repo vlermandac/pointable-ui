@@ -251,6 +251,8 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
   }
   // The next step is written where the user is looking: beside the selection, or under the result.
   function closeBubble() {
+    note.blur();
+    compact(false);
     bubble.hidden = true;
     writing = false;
     part();
@@ -308,10 +310,34 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     note.hidden = phone() && !full() && !text && !writing && (!clip || (covered() && asleep));
     note.readOnly = covered();
     $('addNote').hidden = !note.hidden || (covered() && asleep);
-    $('send').hidden = !host || !text;
-    $('copy').textContent = text ? 'Copy with note' : 'Copy ID';
-    $('addMark').textContent = clip && text ? 'Add and mark another' : 'Mark another';
+    // Under a clip there is one button to send, with every note written so far.
+    const several = clip ? noted().length : 0;
+    $('send').hidden = !host || !(text || several);
+    $('send').textContent = several > 1 ? 'Send ' + several : 'Send';
+    $('send').setAttribute('aria-label', several > 1 ? 'Send ' + several + ' notes' : 'Send');
+    $('copy').textContent = text ? 'Copy' : 'Copy ID';
   }
+  // The keyboard takes half of a phone. While a note on a clip is written, only the picture and the note stay,
+  // from the top of the page, so the picture is in sight whatever the keyboard measures.
+  let noting = false,
+    scrolled = 0;
+  function compact(on) {
+    if (on === noting) return;
+    if (on) {
+      scrolled = scrollY;
+      say('');
+    }
+    noting = on;
+    main.classList.toggle('noting', on);
+    if (!on) $('screen').style.removeProperty('--tall');
+    place();
+    scrollTo(0, on ? 0 : scrolled);
+  }
+  note.onfocus = () => clip && phone() && touch() && !note.readOnly && compact(true);
+  note.onblur = () => compact(false);
+  window.visualViewport?.addEventListener('resize', () => noting && scrollTo(0, 0));
+  // Its buttons and the picture work without closing the keyboard, which would move them away from the finger.
+  main.addEventListener('mousedown', (e) => noting && e.target !== note && e.target.closest('#bubble, #screen') && e.preventDefault());
   note.onclick = () => covered() && writeInFull();
   async function writeInFull() {
     // Full screen is another copy of this page, which reads the mark from the agent's session.
@@ -344,7 +370,12 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
   function place() {
     if (bubble.hidden || main.classList.contains('folded')) return;
     // Under a clip the note has its own place, so nothing covers the strip.
-    if (clip && !(phone() && full())) return void (bubble.style.left = bubble.style.top = bubble.style.width = '');
+    if (clip) {
+      bubble.style.left = bubble.style.top = bubble.style.width = '';
+      // What an iPhone leaves between its title bar and its keyboard, less the note.
+      if (noting) $('screen').style.setProperty('--tall', Math.max(120, screen.height * 0.39 - bubble.offsetHeight - 14) + 'px');
+      return;
+    }
     main.style.minHeight = $('kept').style.marginTop = '';
     const frame = main.getBoundingClientRect();
     const anchors = main.querySelectorAll('[data-anchor]');
@@ -436,6 +467,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
   );
 
   // ---- Notes and several marks ----
+  const noted = () => [...kept].filter(([, m]) => m.note.trim());
   function keep(text) {
     const id = field.value;
     if (!id) return;
@@ -445,6 +477,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     if (note.value.trim()) keep(note.value);
     else kept.delete(field.value);
     bubbleActions();
+    if (noting) say(''); // Such as a message that was not sent
     listMarks();
     place();
     share();
@@ -501,7 +534,7 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     $('tally').textContent = kept.size + ' marked';
     $('copyList').hidden = !!host;
     $('copyList').textContent = kept.size > 1 ? 'Copy all ' + kept.size : 'Copy';
-    const notes = [...kept.values()].filter((m) => m.note).length;
+    const notes = noted().length;
     $('sendList').hidden = !host || !notes;
     $('sendList').textContent = notes > 1 ? 'Send ' + notes + ' notes' : 'Send note';
     fold();
@@ -630,8 +663,8 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     await flush();
     host.close();
   }
-  $('send').onclick = () => send([[field.value, { index: current, mark: selection, note: note.value }]]);
-  $('sendList').onclick = () => send([...kept].filter(([, m]) => m.note));
+  $('send').onclick = () => send(clip ? noted() : [[field.value, { index: current, mark: selection, note: note.value }]]);
+  $('sendList').onclick = () => send(noted());
   // Some embedded viewers expose no Clipboard API. Selected text can still be copied there.
   function copySelected(text) {
     const area = document.createElement('textarea'),

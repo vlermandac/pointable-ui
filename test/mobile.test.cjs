@@ -290,6 +290,18 @@ test('a portrait video is marked and annotated in the app', async (t) => {
   const summary = () => frame.locator('#summary').innerText();
   await eventually(async () => assert.match(await summary(), / – /));
   await frame.locator('#note').fill('Slower here');
+  // Title bar and keyboard leave a phone of this height about 116 to 474 px.
+  for (const selector of ['.pane', '#summary', '#note', '#addMark', '#send']) {
+    const { y, height } = await frame.locator(selector).boundingBox();
+    assert.ok(y >= 116 && y + height <= 474, selector + ' is at ' + y + ' px, ' + height + ' tall, while writing');
+  }
+  // The picture can be played meanwhile, and the note goes on.
+  const video = frame.locator('video');
+  await frame.locator('.pane').tap();
+  await eventually(async () => assert.ok(await video.evaluate((v) => v.currentTime > 0.5)));
+  assert.equal(await frame.locator('#note').evaluate((el) => el === document.activeElement), true);
+  assert.equal(await frame.locator('#note').inputValue(), 'Slower here');
+  await frame.locator('#note').evaluate((el) => el.blur());
   for (const selector of ['.pane', '.strip', '.dial', '#note', '#send']) await seen(selector);
   const [note, dial] = [await frame.locator('#bubble').boundingBox(), await frame.locator('.dial').boundingBox()];
   assert.ok(dial.y + dial.height <= note.y, 'The note covers the dial: ' + [dial.y + dial.height, note.y]);
@@ -300,6 +312,7 @@ test('a portrait video is marked and annotated in the app', async (t) => {
   await swipe([x + 20, y + 40], [x + width - 30, y + 120]);
   await eventually(async () => assert.match(await summary(), /^Frame \d+ .* area$/));
   await frame.locator('#note').fill('Brighter');
+  assert.equal(await frame.locator('#send').innerText(), 'Send 2');
   await frame.locator('#addMark').tap();
   // All the notes go in one message.
   await frame.locator('#sendList', { hasText: 'Send 2 notes' }).tap();

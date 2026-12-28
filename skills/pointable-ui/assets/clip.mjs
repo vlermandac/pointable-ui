@@ -668,6 +668,8 @@ export function renderClip({ video, page, screen, add, select, change, marks, ge
     else if (same) change(still(frame, rect));
     else select(still(frame, rect));
   }
+  // While a note is written the picture is there to look at. A tap plays it and the mark stays as it is.
+  const looking = () => !!screen.closest('.noting');
   const at = (e) => {
     const { left, top, width, height } = pane.getBoundingClientRect();
     return [clamp((e.clientX - left) / width), clamp((e.clientY - top) / height)];
@@ -691,7 +693,7 @@ export function renderClip({ video, page, screen, add, select, change, marks, ge
       { width, height } = pane.getBoundingClientRect(),
       rect = shown();
     const mine = (touch = { id: e.pointerId, from, x: e.clientX, y: e.clientY, finger });
-    if (!times) return;
+    if (!times || looking()) return;
     if (rect) {
       const [x, y, u, v] = rect;
       const [corner, away] = [[x, y], [u, y], [x, v], [u, v]]
@@ -716,7 +718,7 @@ export function renderClip({ video, page, screen, add, select, change, marks, ge
     }, 400);
   };
   pane.onpointermove = (e) => {
-    if (e.pointerId !== touch?.id || !times || touch.swiped) return;
+    if (e.pointerId !== touch?.id || !times || touch.swiped || looking()) return;
     if (!touch.moved) {
       const [dx, dy] = [Math.abs(e.clientX - touch.x), Math.abs(e.clientY - touch.y)];
       if (Math.hypot(dx, dy) < (touch.finger ? 8 : 4)) return;
@@ -744,7 +746,7 @@ export function renderClip({ video, page, screen, add, select, change, marks, ge
     touch = drawing = null;
     if (rect) putArea(rect, !!(carried || fixed));
     else if (swiped || carried || fixed) return;
-    else if (shown() && paused()) {
+    else if (shown() && paused() && !looking()) {
       // A tap beside an area lets it go.
       const mark = getMark();
       if (isFrame(mark)) select(null);
