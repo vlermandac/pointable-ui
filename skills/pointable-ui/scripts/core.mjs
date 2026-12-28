@@ -8,8 +8,7 @@ import { renderChart } from '../assets/chart.mjs';
 import { renderDiagram } from '../assets/diagram.mjs';
 import { renderExplorer } from '../assets/explorer.mjs';
 import { renderGuide } from '../assets/guide.mjs';
-import { videoFrames } from '../assets/video.mjs';
-import { timeline } from '../assets/timeline.mjs';
+import { renderClip } from '../assets/clip.mjs';
 import { waveform } from '../assets/waveform.mjs';
 import { chartSeries, parseJson } from './data.mjs';
 import { createEvaluator, simulate } from './explorer.mjs';
@@ -206,7 +205,7 @@ function displaySource(file, { mime, duration, sha256 }, share) {
   }
 }
 // Optional display data only. The player and time fields work without it.
-async function audioEnvelope(path, duration) {
+async function audioEnvelope(path, duration, detail) {
   if (duration > 300000) return;
   try {
     const rate = 8000;
@@ -215,7 +214,7 @@ async function audioEnvelope(path, duration) {
     ], { encoding: 'buffer', timeout: 10000 });
     const count = pcm.length / 2;
     if (!count) return;
-    const peaks = Array(120).fill(0);
+    const peaks = Array(detail).fill(0);
     for (let i = 0; i < count; i++) {
       const index = Math.floor((i * peaks.length) / count);
       peaks[index] = Math.max(peaks[index], Math.abs(pcm.readInt16LE(i * 2)));
@@ -227,16 +226,16 @@ async function audioEnvelope(path, duration) {
   }
 }
 // Small pictures spread over a clip, for the strip under it. Kept beside the archived file, because a
-// long clip takes a moment. Without them the player and time fields still work.
+// long clip takes a moment. Without them the strip is empty and still works.
 async function filmStrip(path, duration) {
   const kept = path + '.film.json';
   if (existsSync(kept)) return JSON.parse(readFileSync(kept, 'utf8'));
   try {
-    const found = await all(Array(10).fill(), (_, i, { length }) =>
+    const found = await all(Array(40).fill(), (_, i, { length }) =>
       run('ffmpeg', [
         '-v', 'error', '-nostdin', '-ss', ((i + 0.5) * duration) / length / 1000, '-i', path, '-map', '0:V:0', '-frames:v', 1,
-        '-vf', 'scale=144:108:force_original_aspect_ratio=increase,crop=144:108', '-q:v', 6, '-c:v', 'mjpeg', '-f', 'image2pipe', '-',
-      ], { encoding: 'buffer', timeout: 10000 }),
+        '-vf', 'scale=96:72:force_original_aspect_ratio=increase,crop=96:72', '-q:v', 8, '-c:v', 'mjpeg', '-f', 'image2pipe', '-',
+      ], { encoding: 'buffer', timeout: 10000 }).catch(() => ''),
     );
     // A picture can end before its sound does. The last one stays, as in the player.
     let last = found.find((bytes) => bytes.length);
@@ -256,7 +255,7 @@ export async function open(revision) {
   const sheets = await all(pages, async (page, i) => {
     const tools = {
       src: (p) => displaySource(join(dir, asset(p, i)), p, pages.length),
-      wave: (p) => audioEnvelope(join(dir, asset(p, i)), p.duration),
+      wave: (p, detail) => audioEnvelope(join(dir, asset(p, i)), p.duration, detail),
       film: (p) => filmStrip(join(dir, asset(p, i)), p.duration),
     };
     const { origin, file, path, sha256, mime, asset: _, ...view } = await kinds[page.kind].view(page, tools);
@@ -278,8 +277,7 @@ const parts = [
   { use: (p) => p.kind === 'diagram', code: [renderDiagram], css: ['diagram.css'], files: ['vendor/dagre.min.js'] },
   { use: (p) => p.kind === 'chart' && !p.items, code: [chartSeries, renderChart], css: ['chart.css'] },
   { use: (p) => p.kind === 'audio', code: [waveform] },
-  { use: (p) => p.frameTimes, code: [videoFrames] },
-  { use: (p) => p.strip, code: [timeline] },
+  { use: (p) => p.kind === 'video', code: [renderClip], css: ['clip.css'] },
   { use: (p) => p.kind === 'explorer' || p.kind === 'guide', code: [createEvaluator] },
   { use: (p) => p.kind === 'explorer', code: [simulate, renderExplorer], css: ['explorer.css'] },
   { use: (p) => p.kind === 'guide', code: [guideFrame, renderGuide], css: ['guide.css'] },
@@ -343,7 +341,7 @@ export function inspect(id, run = runNow) {
 }
 
 function resolveMark(id, run, last) {
-  const m = /^(M[A-F0-9]{5,})-([1-9]\d*)([.-])([A-Z0-9]+(?:-[A-Z0-9]+)?)$/.exec(id.trim().toUpperCase());
+  const m = /^(M[A-F0-9]{5,})-([1-9]\d*)([.-])((?:F[1-9]\d*R[A-Z0-9]{6}-(?=.*-))?[A-Z0-9]+(?:-[A-Z0-9]+)?)$/.exec(id.trim().toUpperCase());
   check(m, 'Expected a mark such as M3B72E-1.2');
   const [mark, revision, n, sep, code] = m,
     i = Number(n) - 1;

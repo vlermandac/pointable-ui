@@ -273,20 +273,40 @@ test('audio plays and pauses with its own button', async (t) => {
   assert.ok((await at()) >= paused, 'It started again from the beginning');
 });
 
-test('a frame of a portrait video fills the width', async (t) => {
-  sample('testsrc=size=360x640:rate=10:duration=1', '-pix_fmt', 'yuv420p', 'portrait.mp4');
-  const { frame, page, settled, swipe } = await phone(t, { kind: 'video', title: 'Reel', file: path.resolve('portrait.mp4') });
-  await frame.locator('#open:visible, #expand:visible').first().tap();
+test('a portrait video is marked and annotated in the app', async (t) => {
+  sample('testsrc=size=360x640:rate=10:duration=2', '-pix_fmt', 'yuv420p', 'portrait.mp4');
+  const { frame, page, settled, swipe, until } = await phone(t, { kind: 'video', title: 'Reel', file: path.resolve('portrait.mp4') });
+  const seen = async (selector) => {
+    const { y, height } = await frame.locator(selector).boundingBox();
+    assert.ok(y >= 0 && y + height <= 874, selector + ' is at ' + y + ' px');
+  };
+  await frame.locator('.strip').waitFor();
+  const strip = await frame.locator('.strip').boundingBox();
+  await swipe([strip.x + 60, strip.y + 30], [strip.x + 180, strip.y + 30]);
+  await until((l) => /0:00\.\d+ – 0:01/.test(l.context));
+  // The note is written in full screen, with the same range in hand.
+  await frame.locator('#note').tap();
   await settled('fullscreen');
-  await frame.locator('#captureFrame:enabled').tap();
-  await frame.locator('#framePhoto').waitFor();
-  await frame.locator('#clear').tap();
-  const { x, y, width } = await frame.locator('#stage').boundingBox();
-  assert.ok(width > 370, 'The frame is ' + width + ' px wide');
-  // “Mark frame” opened it to be cropped, so every drag does.
-  await swipe([x + 60, y + 100], [x + 200, y + 260]);
-  assert.match(await frame.locator('#summary').innerText(), /Frame/);
-  assert.ok(await frame.locator('#box').isVisible());
+  const summary = () => frame.locator('#summary').innerText();
+  await eventually(async () => assert.match(await summary(), / – /));
+  await frame.locator('#note').fill('Slower here');
+  for (const selector of ['.pane', '.strip', '.dial', '#note', '#send']) await seen(selector);
+  const [note, dial] = [await frame.locator('#bubble').boundingBox(), await frame.locator('.dial').boundingBox()];
+  assert.ok(dial.y + dial.height <= note.y, 'The note covers the dial: ' + [dial.y + dial.height, note.y]);
+  await frame.locator('#addMark').tap();
+  // A swipe that starts sideways draws an area.
+  const { x, y, width, height } = await frame.locator('.pane').boundingBox();
+  assert.ok(height > 240, 'The picture is ' + height + ' px tall');
+  await swipe([x + 20, y + 40], [x + width - 30, y + 120]);
+  await eventually(async () => assert.match(await summary(), /^Frame \d+ .* area$/));
+  await frame.locator('#note').fill('Brighter');
+  await frame.locator('#addMark').tap();
+  // All the notes go in one message.
+  await frame.locator('#sendList', { hasText: 'Send 2 notes' }).tap();
+  const { messages } = await until((l) => l.messages.length);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /Slower here[\s\S]*Frame \d+ [\s\S]*Brighter$/);
+  await settled('inline');
 });
 
 test('a page that full screen cannot keep is announced', async (t) => {

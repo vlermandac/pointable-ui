@@ -1,0 +1,388 @@
+/* The video page: the picture, a strip of thumbnails, the whole clip in a line, and the dial. */
+#screen {
+  --tall: 420px;
+  position: relative;
+  aspect-ratio: var(--ratio, 16 / 9);
+  max-width: calc(var(--tall) * var(--ratio, 1.78));
+  margin: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #000;
+}
+#screen video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pane,
+.strip,
+.map,
+.dial {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pane {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.pane:focus-visible {
+  outline-offset: -3px;
+}
+.area {
+  position: absolute;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 0 0 2000px rgb(0 0 0 / 0.45);
+  cursor: move;
+}
+.area i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+}
+.area :is(.nw, .sw) {
+  left: -8px;
+}
+.area :is(.ne, .se) {
+  right: -8px;
+}
+.area :is(.nw, .ne) {
+  top: -8px;
+}
+.area :is(.sw, .se) {
+  bottom: -8px;
+}
+.area :is(.nw, .se) {
+  cursor: nwse-resize;
+}
+.area :is(.ne, .sw) {
+  cursor: nesw-resize;
+}
+.start,
+.over button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+}
+.start {
+  position: absolute;
+  inset: 0;
+  width: 64px;
+  height: 64px;
+  margin: auto;
+  pointer-events: none;
+}
+.over {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 4px;
+}
+.over button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.over button:hover:enabled {
+  background: rgb(0 0 0 / 0.8);
+  color: #fff;
+}
+:is(.start, .over, .play) svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.start svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* The handles of a range sit outside it, so the strip leaves room for them at both ends. */
+.strip {
+  position: relative;
+  height: 80px;
+  margin: 8px 14px 0;
+  border-radius: 10px;
+  background: var(--secondary);
+  color: var(--foreground);
+  cursor: crosshair;
+  touch-action: none;
+}
+.strip > *,
+.map > * {
+  pointer-events: none;
+}
+.inner {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.inner canvas {
+  position: absolute;
+  width: 100%;
+  height: 80px;
+}
+.shade {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--background);
+  opacity: 0.62;
+}
+.shade + .shade {
+  right: 0;
+}
+.chosen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: solid var(--primary);
+  border-width: 3px 0;
+}
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  background: var(--primary);
+}
+.handle.first {
+  border-radius: 8px 0 0 8px;
+  transform: translateX(-100%);
+}
+.handle.last {
+  border-radius: 0 8px 8px 0;
+}
+.handle::after {
+  content: '';
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--primary-foreground);
+}
+.handle.on {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring);
+}
+.head {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55);
+}
+.kept {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: solid var(--foreground);
+  border-width: 0 1px;
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.kept.one {
+  width: 2px;
+  border: 0;
+  background: var(--primary);
+}
+.kept b {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+}
+.kept b,
+main.clip #list b {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 12px;
+  font-weight: 650;
+}
+.whole {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0 14px;
+}
+.map {
+  position: relative;
+  flex: 1;
+  height: 44px;
+  cursor: pointer;
+  touch-action: none;
+}
+.map::before {
+  content: '';
+  position: absolute;
+  inset: 17px 0;
+  border-radius: 5px;
+  background: var(--secondary);
+}
+.map > * {
+  position: absolute;
+}
+.map i {
+  inset: 19px auto 19px 0;
+  min-width: 3px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.map span {
+  top: 14px;
+  bottom: 14px;
+  min-width: 10px;
+  border: 2px solid var(--foreground);
+  border-radius: 6px;
+}
+.map b {
+  top: 13px;
+  bottom: 13px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--foreground);
+}
+.whole button {
+  min-height: 44px;
+  border-color: transparent;
+}
+.jog {
+  display: flex;
+  gap: 8px;
+}
+.jog button {
+  height: 48px;
+}
+.play {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
+.dial {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--secondary);
+  color: var(--foreground);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.dial canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dial span {
+  position: absolute;
+  inset: 5px 0 auto;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.dial::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 3px;
+  height: 18px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+/* The marks are numbers and only the one in hand is written out, so the page keeps its size. */
+main.clip #dock:has(~ #bubble:not([hidden])) {
+  min-height: 0;
+  margin-top: 0;
+}
+main.clip #kept {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+main.clip #tally,
+main.clip #list button + button,
+main.clip #list :is(span, q) {
+  display: none;
+}
+main.clip #list {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  max-height: none;
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+main.clip #list li {
+  display: block;
+  flex: none;
+  border: 0;
+  padding: 0;
+}
+main.clip #list button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  outline-offset: -2px;
+}
+main.clip #list button[aria-pressed='true'] {
+  background: var(--secondary);
+}
+main.clip #summary {
+  font-variant-numeric: tabular-nums;
+}
+html:not([data-mode='fullscreen']) main.clip #bubble {
+  position: static;
+  width: auto;
+  margin-top: 10px;
+  box-shadow: none;
+}
+@media (max-width: 575px) {
+  html:not([data-mode='fullscreen']) #screen {
+    --tall: 300px;
+  }
+}
+@media (min-width: 576px) {
+  [data-mode='fullscreen'] main.clip #bubble {
+    position: static;
+    width: auto;
+    margin-top: 10px;
+    box-shadow: none;
+  }
+}

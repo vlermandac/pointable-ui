@@ -57,40 +57,32 @@ test('a heavy recording', async () => {
   assert.deepEqual(fs.readFileSync(inspect(revision + '-1.0-RS').snapshot), fs.readFileSync('heavy.wav'));
 });
 
-onBoth('frames of a clip', async ({ page, open, tap, id, text, copies, fits }) => {
+onBoth('frames of a clip', async ({ page, open, tap, id, copies, fits, drag, phone }) => {
   const { file, inspect, reference } = await ready;
-  const wait = (code) => page.waitForFunction((end) => document.querySelector('#id').value.endsWith(end), code);
-  const video = page.locator('video');
-  const seek = (seconds) =>
-    video.evaluate(
-      (v, t) =>
-        new Promise((done) => {
-          v.addEventListener('seeked', () => done(), { once: true });
-          v.currentTime = t;
-        }),
-      seconds,
-    );
-  async function returnsTo(seconds) {
-    await tap('#exitFrame');
-    await page.waitForFunction(() => !document.querySelector('video').seeking);
-    const { paused, time } = await video.evaluate((v) => ({ paused: v.paused, time: v.currentTime }));
-    assert.ok(paused);
-    assert.ok(Math.abs(time - seconds) < 0.001, 'Returned to ' + time + ', expected ' + seconds);
-  }
+  const code = (end) => page.waitForFunction((end) => document.querySelector('#id').value.endsWith(end), end);
+  const step = async (way) => {
+    const { x, y, width } = await page.locator('.dial').boundingBox();
+    const at = [x + width / 2 + way * 40, y + 24];
+    await (phone ? page.touchscreen.tap(...at) : page.mouse.click(...at));
+  };
   await open(file);
-  await tap('#captureFrame');
-  await wait('.F1');
-  assert.ok(await page.isDisabled('#prevFrame'));
-  await tap('#exitFrame');
-  await seek(0.73);
-  await tap('#captureFrame');
-  await wait('.F3');
-  await fits();
+  await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
+  await tap('.shot');
+  await code('.F1');
+  // The dial takes the frame in hand with it, and stops at both ends.
+  await step(-1);
+  await code('.F1');
+  await step(1);
+  await step(1);
+  await code('.F3');
   const whole = await id();
   assert.equal(inspect(whole).frame.timeUs, 400000);
-  await tap('#stage');
+  const pane = await page.locator('.pane').boundingBox();
+  const at = (u, v) => ({ x: pane.x + pane.width * u, y: pane.y + pane.height * v });
+  await drag(at(0.2, 0.2), at(0.6, 0.7), phone ? 550 : 0);
+  await page.waitForFunction(() => /\.F3R[A-Z0-9]{6}$/.test(document.querySelector('#id').value));
+  await fits();
   const crop = await id();
-  assert.match(crop, /\.F3R[A-Z0-9]{6}$/);
   const selected = inspect(crop);
   assert.deepEqual([selected.frame.index, selected.frame.time], [2, '0:00.400']);
   assert.equal(dimensions(selected.crop), selected.geometry.split('+')[0]);
@@ -101,31 +93,31 @@ onBoth('frames of a clip', async ({ page, open, tap, id, text, copies, fits }) =
     execFileSync('magick', [selected.frame.file, '-crop', selected.geometry, '+repage', '-depth', '8', 'rgb:-']),
   );
   await tap('#addMark');
-  await tap('#wholeFrame');
+  await tap('.shot');
   assert.equal(await id(), whole);
+  await step(1);
+  await step(1);
+  await code('.F5');
+  await step(1);
+  await code('.F5');
   await tap('#clear');
-  await tap('#nextFrame');
-  await wait('.F4');
-  const stepped = await video.evaluate((v) => v.currentTime);
-  assert.ok(stepped >= 0.9 && stepped < 1.6);
-  // Some players discard their position while the still is visible.
-  await seek(0);
-  await returnsTo(stepped);
-  await tap('#captureFrame');
-  await wait('.F4');
-  await tap('#nextFrame');
-  await wait('.F5');
-  assert.ok(await page.isDisabled('#nextFrame'));
-  await tap('#clear');
+  // Its number brings a mark back, also from another page.
   await tap('#tabs button:last-child');
-  assert.ok(await page.isHidden('#captureFrame'));
-  assert.ok(await page.isHidden('#frameTools'));
+  assert.ok(await page.isHidden('#screen'));
   await tap('#list li:first-child button:first-child');
-  await wait(crop);
-  assert.ok(await page.isVisible('#framePhoto'));
+  await code(crop.slice(crop.indexOf('.')));
+  assert.ok(await page.isVisible('.area'));
+  await page.waitForFunction(() => { const { currentTime, seeking } = document.querySelector('video'); return !seeking && currentTime >= 0.4 && currentTime < 0.9; });
   await copies();
-  // Frame 3 spans 0.4–0.9 s. The clip returns to where it was within that frame.
-  await seek(0);
-  await returnsTo(0.73);
-  assert.equal(await id(), '');
+});
+
+// An area of a range names the frame it was drawn on. Nothing else reads as one.
+test('marks that join an area and a range', async () => {
+  const { inspect, revision } = await ready;
+  const joined = inspect(revision + '-1.F3R111NNN-2S-M8');
+  assert.deepEqual([joined.startMs, joined.endMs, joined.frame.number], [100, 800, 3]);
+  assert.ok(joined.crop);
+  for (const bad of ['F9R111NNN-2S-M8', 'F3R111NNN-M8-2S', 'F3R111NNN-2S', 'F3-2S-M8', '2S-M8-ZZ'])
+    assert.throws(() => inspect(revision + '-1.' + bad), bad);
+  assert.throws(() => inspect(revision + '-2.F3R111NNN-2S-M8'));
 });

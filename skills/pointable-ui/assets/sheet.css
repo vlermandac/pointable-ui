@@ -366,7 +366,6 @@ nav #next {
 #copy,
 #send,
 #sendList,
-#captureFrame,
 .primary button {
   background: var(--primary);
   color: var(--primary-foreground);
@@ -374,7 +373,7 @@ nav #next {
   font-weight: 600;
 }
 @media (hover: hover) {
-  :is(#copy, #send, #sendList, #captureFrame, .primary button):hover:enabled {
+  :is(#copy, #send, #sendList, .primary button):hover:enabled {
     background: var(--primary);
     color: var(--primary-foreground);
     opacity: 0.88;
@@ -489,8 +488,7 @@ nav #next {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-#stage img,
-#stage #framePhoto {
+#stage img {
   width: 100%;
   height: auto;
   display: block;
@@ -705,72 +703,6 @@ nav #next {
   background: var(--foreground);
   pointer-events: none;
 }
-.strip {
-  position: relative;
-  margin: 8px 0 12px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--secondary);
-  cursor: crosshair;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.strip > * {
-  pointer-events: none;
-}
-.film {
-  display: flex;
-  height: 52px;
-}
-.film img {
-  flex: 1;
-  width: 0;
-  height: 100%;
-  object-fit: cover;
-}
-.sound {
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  height: 32px;
-}
-.sound i {
-  width: 0.5%;
-  min-width: 1px;
-  border-radius: 2px;
-  background: var(--foreground);
-  opacity: 0.6;
-}
-.shade {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  background: var(--background);
-  opacity: 0.65;
-}
-.shade + .shade {
-  right: 0;
-}
-.chosen {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  box-sizing: border-box;
-  border: solid var(--primary);
-  border-width: 2px 5px;
-  border-radius: 6px;
-}
-.strip span {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
-}
 .times {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -782,20 +714,8 @@ nav #next {
   grid-template-columns: 1fr auto;
   align-items: center;
 }
-.edge {
+.times input {
   grid-column: 1/-1;
-  display: flex;
-  gap: 4px;
-}
-.edge input {
-  flex: 1;
-  min-width: 0;
-}
-.edge button {
-  flex: none;
-  width: 40px;
-  padding: 0;
-  font-size: 20px;
 }
 .times > div > button {
   min-height: 32px;
@@ -806,25 +726,16 @@ nav #next {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-audio,
-video {
+audio {
   display: block;
   width: 100%;
-}
-video {
-  max-height: 420px;
 }
 #media .actions button {
   flex: 1;
 }
-#captureFrame {
-  width: 100%;
-  margin-top: 6px;
-}
 #error {
   color: var(--destructive);
 }
-#frameTools > div,
 #plotTools {
   display: flex;
   align-items: center;
@@ -832,17 +743,6 @@ video {
   gap: 6px;
   margin-bottom: 8px;
 }
-#frameNumber {
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-#frameMessage:not(:empty) {
-  margin: 6px 0;
-  color: var(--muted-foreground);
-}
-
 /* Linked views */
 #linked {
   border-top: 1px solid var(--border);

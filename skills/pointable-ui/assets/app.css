@@ -39,8 +39,8 @@ html[data-mode='fullscreen'] main {
   top: calc(8px + var(--bar, 0px));
   box-shadow: 0 0 0 8px var(--background);
 }
-[data-mode='fullscreen'] video {
-  max-height: max(420px, 100vh - 290px - var(--bar, 0px));
+[data-mode='fullscreen'] #media #screen {
+  --tall: max(240px, 100vh - 480px - var(--bar, 0px));
 }
 [data-mode='fullscreen'] #dock {
   position: sticky;

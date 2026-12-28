@@ -41,5 +41,5 @@ export function inspectFrame({ code, dir, id, snapshot, run }, { frameTimes: tim
     '-frames:v', 1, '-fps_mode', 'passthrough', '-abort_on', 'empty_output', file,
   ]);
   const [width, height] = run('magick', ['identify', '-format', '%w %h', file]).split(' ').map(Number);
-  return { rect, frame: { number: index + 1, index, timeUs, time: time(Math.round(timeUs / 1000)), width, height, file } };
+  return { rect, frame: { number: index + 1, index, timeUs, time: time(Math.floor(timeUs / 1000)), width, height, file } };
 }
