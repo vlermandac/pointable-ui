@@ -144,7 +144,11 @@ export function videoFrames({ video, page, stage, $, select, encode, decode, tim
   prev.onclick = () => seek(index - 1);
   next.onclick = () => seek(index + 1);
   $('wholeFrame').onclick = () => mark();
-  $('exitFrame').onclick = close;
+  // Leaving lets the frame go. One with a note, or set aside with Mark another, stays in the list.
+  $('exitFrame').onclick = () => {
+    close();
+    select(null);
+  };
   return {
     get index() {
       return index;

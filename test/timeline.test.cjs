@@ -27,7 +27,7 @@ test('a strip is small, and is made once', async () => {
   assert.deepEqual(made.map((f) => fs.statSync(dir + '/' + f).mtimeMs), before);
 });
 
-onBoth('a range chosen on the strip', async ({ page, phone, open, tap, id, drag, count, fits }) => {
+onBoth('a range chosen on the strip', async ({ page, open, tap, id, drag, count, fits, write }) => {
   const { file, inspect } = await ready;
   await open(file);
   await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
@@ -49,6 +49,7 @@ onBoth('a range chosen on the strip', async ({ page, phone, open, tap, id, drag,
   // From the very start too, a drag chooses what it crosses.
   await drag(spot(0.01), spot(1));
   near(await range(), [0, 1]);
+  await shows(0.005); // Ready to play from its start
   // Backwards as well, and away from both edges it starts a new range.
   await drag(spot(3), spot(1));
   const [a, b] = await range();
@@ -115,6 +116,17 @@ onBoth('a range chosen on the strip', async ({ page, phone, open, tap, id, drag,
   assert.ok(await page.isHidden('.strip'));
   await tap('#exitFrame');
   assert.ok(await page.isVisible('.strip'));
+  // The frame is let go with its bubble.
+  assert.equal(await id(), '');
+  assert.ok(await page.isHidden('#bubble'));
+  assert.ok(await page.isHidden('#kept'));
+  // A note is not lost.
+  await tap('#captureFrame');
+  await write('Use this one');
+  await tap('#exitFrame');
+  assert.equal(await id(), '');
+  assert.ok(await page.isHidden('#bubble'));
+  assert.match(await page.textContent('#kept'), /Use this one/);
 
   assert.equal(await count('.strip .sound'), 1);
   await tap('#tabs button:last-child');

@@ -1,5 +1,6 @@
 // A strip of thumbnails under a video, over the shape of its sound. A drag chooses a range, a tap goes
-// to that moment and each edge can be moved by itself. The player shows the frame at the edge that moves.
+// to that moment and each edge can be moved by itself. The player shows the frame at the edge that moves,
+// and goes to the start of a new range.
 export function timeline(video, { film, wave }, { duration, frameTimes }, from, to, wake) {
   const add = (parent, tag, name) => {
     const el = document.createElement(tag);
@@ -108,6 +109,7 @@ export function timeline(video, { film, wave }, { duration, frameTimes }, from, 
       const first = toStart === toEnd ? e.clientX < start : toStart < toEnd;
       drag.anchor = first ? b : a;
       drag.offset = (first ? start : end) - e.clientX;
+      drag.edge = true;
     } else drag.anchor = snap(Math.max(0, Math.min(duration, ((e.clientX - left) / width) * duration)));
   };
   strip.onpointermove = (e) => {
@@ -129,8 +131,11 @@ export function timeline(video, { film, wave }, { duration, frameTimes }, from, 
     if (e.pointerId !== drag?.id) return;
     strip.onpointermove(e);
     if (drag.moved && ms(to) > ms(from)) {
+      const { edge } = drag;
       drag = null;
-      return from.oninput();
+      from.oninput();
+      if (!edge) show(ms(from));
+      return;
     }
     const { left, width } = strip.getBoundingClientRect();
     const tapped = !drag.moved;
