@@ -127,6 +127,5 @@ onBoth('frames of a clip', async ({ page, open, tap, id, text, copies, fits }) =
   // Frame 3 spans 0.4–0.9 s. The clip returns to where it was within that frame.
   await seek(0);
   await returnsTo(0.73);
-  await tap('#clear');
   assert.equal(await id(), '');
 });
