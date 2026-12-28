@@ -1510,6 +1510,23 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     player = media.querySelector(page.kind);
     // iOS draws its own audio player without its buttons there. The wave and “Play range” do the same.
     player.hidden = !!host?.reopens && !!page.wave;
+    // Safari may load no picture until a clip plays. After a tap it can play for an instant, in silence.
+    const mine = player;
+    let waking = false;
+    async function wake() {
+      if (mine.error) return reload();
+      if (waking || mine.seeking || mine.readyState >= 2 || !mine.paused) return;
+      const { currentTime, muted } = mine;
+      waking = true;
+      mine.muted = true;
+      await mine.play().catch(() => {});
+      mine.muted = muted;
+      if (waking && player === mine) {
+        mine.pause();
+        mine.currentTime = currentTime;
+      }
+      waking = false;
+    }
     if (page.frameTimes) player.preload = 'auto';
     player.src = page.src;
     $('captureFrame').hidden = !page.frameTimes;
@@ -1527,12 +1544,12 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
         stopClip: () => {
           stopAt = null;
         },
+        wake,
       });
       if (mark?.frame != null) frames.seek(mark.frame, mark);
     }
     $('error').textContent = '';
     // iOS can drop a clip it had loaded, as after a while in the background. Load it again where it was.
-    const mine = player;
     let loaded = false,
       at = 0,
       retried = -Infinity;
@@ -1557,16 +1574,17 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       else $('error').textContent = 'The player stopped. Tap Play range to try again.';
     };
     const wave = page.strip
-      ? timeline(player, page.strip, page, $('from'), $('to'))
+      ? timeline(player, page.strip, page, $('from'), $('to'), wake)
       : page.wave && waveform(player, page.wave, $('from'), $('to'));
     player.ontimeupdate = player.onseeking = () => {
       if (player !== mine) return;
-      wave?.seek();
       if (player.readyState && !player.error) at = player.currentTime;
       if (stopAt != null && !player.seeking && player.currentTime >= stopAt) {
         player.pause();
         stopAt = null;
+        wave?.rest?.();
       }
+      wave?.seek();
     };
     // Players report their time a few times a second at best. While it plays, follow it on every frame.
     let following;
@@ -1608,7 +1626,8 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     };
     label();
     $('listen').onclick = async () => {
-      if (!player.paused) return player.pause();
+      if (!player.paused && !waking) return player.pause();
+      waking = false;
       const clip = interval();
       if (!clip) return;
       const [a, b] = [clip.a / 1000, clip.b / 1000];

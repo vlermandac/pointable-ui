@@ -1,5 +1,5 @@
 // Embedded only for indexed videos. Retain one bitmap, never one per mark.
-export function videoFrames({ video, page, stage, $, select, encode, decode, time, fit, stopClip }) {
+export function videoFrames({ video, page, stage, $, select, encode, decode, time, fit, stopClip, wake }) {
   const times = page.frameTimes;
   const capture = $('captureFrame'),
     tools = $('frameTools'),
@@ -11,7 +11,8 @@ export function videoFrames({ video, page, stage, $, select, encode, decode, tim
   const on = (type, fn) => video.addEventListener(type, fn, { signal: events.signal });
   let index = null,
     playhead = null,
-    pending = null;
+    pending = null,
+    wanted = false; // Mark frame was tapped before there was a picture to take
   function label(n) {
     return 'Frame ' + (n + 1) + ' · ' + time(Math.round(times[n] / 1000));
   }
@@ -39,11 +40,8 @@ export function videoFrames({ video, page, stage, $, select, encode, decode, tim
       playhead = null;
     }
     $('frameMessage').textContent = '';
-    ready();
   }
-  function ready() {
-    capture.disabled = !!pending || video.seeking || video.readyState < 2;
-  }
+  const ready = () => !video.error && !video.seeking && video.readyState >= 2;
   function findFrame(us) {
     let lo = 0,
       hi = times.length;
@@ -83,6 +81,7 @@ export function videoFrames({ video, page, stage, $, select, encode, decode, tim
       return fail();
     }
     pending = null;
+    wanted = false;
     $('wholeFrame').disabled = stage.inert = false;
     index = n;
     $('error').textContent = '';
@@ -104,7 +103,7 @@ export function videoFrames({ video, page, stage, $, select, encode, decode, tim
     stopClip();
     video.pause();
     pending = { n, restore };
-    capture.disabled = prev.disabled = next.disabled = true;
+    prev.disabled = next.disabled = true;
     $('wholeFrame').disabled = true;
     stage.inert = true;
     $('frameMessage').textContent = 'Finding frame…';
@@ -122,16 +121,14 @@ export function videoFrames({ video, page, stage, $, select, encode, decode, tim
         : (times[n] + Math.max(0, Math.min(5000, (end - times[n]) / 2))) / 1e6;
   }
   on('loadedmetadata', position);
-  on('seeking', ready);
   on('error', () => {
     if (pending) fail();
   });
   const settled = () => {
-    ready();
-    if (!pending || video.seeking || video.readyState < 2) return;
+    if (!(pending || wanted) || !ready()) return;
     const request = pending;
     requestAnimationFrame(() => {
-      if (pending === request && !video.seeking && video.readyState >= 2) freeze(request.n, request.restore);
+      if (pending === request && (request || wanted) && ready()) freeze(request?.n, request?.restore);
     });
   };
   on('seeked', settled);
@@ -140,13 +137,14 @@ export function videoFrames({ video, page, stage, $, select, encode, decode, tim
   capture.onclick = () => {
     stopClip();
     video.pause();
-    if (!video.seeking && video.readyState >= 2) freeze();
+    if (ready()) return freeze();
+    wanted = true;
+    wake();
   };
   prev.onclick = () => seek(index - 1);
   next.onclick = () => seek(index + 1);
   $('wholeFrame').onclick = () => mark();
   $('exitFrame').onclick = close;
-  ready();
   return {
     get index() {
       return index;
@@ -158,6 +156,7 @@ export function videoFrames({ video, page, stage, $, select, encode, decode, tim
       events.abort();
       stage.inert = false;
       pending = null;
+      wanted = false;
       photo.remove();
       tools.hidden = true;
       $('frameMessage').textContent = '';
