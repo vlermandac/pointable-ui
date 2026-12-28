@@ -111,3 +111,68 @@ onBoth('a range chosen on the strip', async ({ page, phone, open, tap, id, drag,
   assert.equal(await count('.strip'), 1);
   assert.equal(await count('.strip .sound'), 0);
 });
+
+// iOS can drop a loaded clip, as when the app comes back after a while in the background.
+onBoth('a player that stops working', async ({ page, open, tap }) => {
+  const { file } = await ready;
+  await open(file);
+  const video = page.locator('video');
+  const good = await video.getAttribute('src');
+  const shows = (seconds) =>
+    page.waitForFunction((t) => { const v = document.querySelector('video'); return !v.error && v.readyState >= 2 && !v.seeking && Math.abs(v.currentTime - t) < 0.02; }, seconds);
+  const fail = () => video.evaluate((v) => new Promise((done) => { v.addEventListener('error', done, { once: true }); v.src = 'data:video/mp4;base64,AAAA'; }).then(() => {}));
+  const message = () => page.textContent('#error');
+  await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
+  await page.fill('#from', '1');
+  await page.fill('#to', '3');
+  await tap(page.locator('.strip'));
+  await shows(2.005);
+
+  // In the background it waits until the sheet is seen again.
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true, configurable: true }));
+  await fail();
+  assert.notEqual(await video.getAttribute('src'), good);
+  await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+  await shows(2.005);
+  assert.equal(await message(), '');
+  assert.deepEqual([await page.inputValue('#from'), await page.inputValue('#to')], ['1', '3']);
+
+  // If it fails again at once, it says so and leaves the next try to the user.
+  await fail();
+  assert.equal(await message(), 'The player stopped. Tap Play range to try again.');
+  await tap('#listen');
+  await page.waitForFunction(() => { const v = document.querySelector('video'); return !v.error && !v.paused && v.currentTime > 1; });
+  assert.equal(await message(), '');
+});
+
+onBoth('the line follows the clip as it plays', async ({ page, open, tap }) => {
+  await open((await ready).file);
+  await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
+  // Neither the line nor the end of a range may depend on the player reporting its time.
+  await page.evaluate(() => addEventListener('timeupdate', (e) => e.stopImmediatePropagation(), true));
+  await page.fill('#to', '1.5');
+  await tap('#listen');
+  const { places, frames } = await page.evaluate(async () => {
+    const places = new Set();
+    let frames = 0;
+    const video = document.querySelector('video');
+    while (video.currentTime < 1) {
+      await new Promise(requestAnimationFrame);
+      places.add(document.querySelector('.strip > span').style.left);
+      frames++;
+    }
+    return { places: places.size, frames };
+  });
+  assert.ok(places > 12, places + ' places in ' + frames + ' frames');
+  await page.waitForFunction(() => document.querySelector('video').paused);
+  const end = await page.evaluate(() => document.querySelector('video').currentTime);
+  assert.ok(end >= 1.5 && end < 1.65, 'Stopped at ' + end);
+});
+
+onBoth('a clip the player cannot read', async ({ page, open }) => {
+  const { file } = await ready;
+  const broken = file.replace(/\.html$/, '-broken.html');
+  fs.writeFileSync(broken, fs.readFileSync(file, 'utf8').replaceAll(/data:video\/mp4;base64,[A-Za-z0-9+/=]+/g, 'data:video/mp4;base64,AAAA'));
+  await open(broken);
+  await page.waitForFunction(() => document.querySelector('#error').textContent === 'Unsupported media format.');
+});
