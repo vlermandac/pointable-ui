@@ -1534,7 +1534,9 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     player.onerror = () => {
       $('error').textContent = 'Unsupported media format.';
     };
-    const wave = page.wave && waveform(player, page.wave, $('from'), $('to'));
+    const wave = page.strip
+      ? timeline(player, page.strip, page, $('from'), $('to'))
+      : page.wave && waveform(player, page.wave, $('from'), $('to'));
     player.ontimeupdate = () => {
       wave?.seek();
       if (stopAt != null && player.currentTime >= stopAt) {
@@ -1560,6 +1562,10 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
         $(key).value = Math.min(page.duration, Math.round(player.currentTime * 1000)) / 1000;
         $(key).oninput();
       };
+      for (const [name, way] of [['Prev', -1], ['Next', 1]]) {
+        $(key + name).hidden = !wave?.step;
+        $(key + name).onclick = () => wave.step($(key), way);
+      }
     }
     wave?.draw();
     const label = () => ($('listen').textContent = !player || player.paused ? 'Play range' : 'Pause');
@@ -1632,7 +1638,9 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
       choices: 'Tap the one you prefer.',
       notebook: page.document ? 'Tap a line or paragraph.' : 'Tap a cell, line or output.',
       audio: 'Drag across the wave or set the start and end, then mark the range.',
-      video: page.frameTimes ? 'Mark a frame to pause and crop it, or mark a time range.' : 'Set the start and end, then mark the range.',
+      video:
+        (page.strip ? 'Drag across the strip to choose a range, then mark it' : 'Set the start and end, then mark the range') +
+        (page.frameTimes ? ', or mark a frame to crop it.' : '.'),
     }[page.kind];
   }
   function go(i, mark, diff = !!mark?.diff) {
@@ -1651,8 +1659,8 @@ function viewer(main, { revision, sheets, links, comparisons }, host) {
     if (player) {
       player.pause();
       player.hidden = true;
-      player.onerror = player.ontimeupdate = player.onplay = player.onpause = null;
-      media.querySelector('.wave')?.remove();
+      player.onerror = player.ontimeupdate = player.onplay = player.onpause = player.onseeked = null;
+      media.querySelector('.wave, .strip')?.remove();
       player.removeAttribute('src');
       player.load();
       player = null;

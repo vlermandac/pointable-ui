@@ -82,11 +82,19 @@
       <div class="times">
         <div>
           <label for="from">Start (s)</label><button id="in" aria-label="Start at the current time">Current time</button>
-          <input type="number" min="0" step="0.001" id="from" />
+          <div class="edge">
+            <button id="fromPrev" aria-label="Start one frame earlier" hidden>‹</button>
+            <input type="number" min="0" step="0.001" id="from" />
+            <button id="fromNext" aria-label="Start one frame later" hidden>›</button>
+          </div>
         </div>
         <div>
           <label for="to">End (s)</label><button id="out" aria-label="End at the current time">Current time</button>
-          <input type="number" min="0" step="0.001" id="to" />
+          <div class="edge">
+            <button id="toPrev" aria-label="End one frame earlier" hidden>‹</button>
+            <input type="number" min="0" step="0.001" id="to" />
+            <button id="toNext" aria-label="End one frame later" hidden>›</button>
+          </div>
         </div>
       </div>
       <div class="actions">
